@@ -227,6 +227,7 @@ flowchart TD
     G --> H["i = 最大子节点索引"]
     H --> F
     F -->|否| I["✅ 完成，返回堆顶"]
+```
 
 ### Decrease-key / 节点更新 (可选)
 
@@ -265,7 +266,6 @@ ccheap_update(&open_set, &n->hn);
 | --- | --- | --- | --- |
 | 懒删除（无宏） | 发现更优路径时 push 新节点，pop 时跳过 stale | 可能膨胀 | 0 |
 | `CCHEAP_NODE_INDEX` | `ccheap_update` O(log n) 原地更新 | 紧凑 | 每个节点 +8B |
-```
 
 ### D-ary 子节点
 
@@ -294,7 +294,7 @@ ccheap_update(&open_set, &n->hn);
 
 ```mermaid
 flowchart LR
-    H["head"] --> N1["node A"] --> N2["node B"] --> N3["node C"] --> NULL
+    H["head"] --> N1["node A"] --> N2["node B"] --> N3["node C"] --> N4["NULL"]
 ```
 
 - 每个节点只存 `next` 指针

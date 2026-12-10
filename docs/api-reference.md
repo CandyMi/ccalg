@@ -4,6 +4,12 @@
 > （C++17+ 展开为 `noexcept`，C/<C++17 展开为空），标注在所有 public 函数和回调 typedef 上。
 > C++17+ 编译时，回调函数指针类型强制要求 `noexcept`，从编译期阻止异常通过库回调传播。
 
+> **宏卫生：** 头文件中只保留公开配置宏（`CCXXX_COMPARE`、`CCXXX_MALLOC` 等）和公开 API 宏。
+> 内部实现宏（`CCMAP_RB_*`、`CCTREAP_TP_*`、`CCHASHMAP_BGET/BSET`、`CCHEAP_PARENT/CHILD` 等）
+> 均在头文件末尾 `#undef`，不会泄漏到用户翻译单元。库也不会定义无前缀的
+> `container_of`、`offsetof`、`true`/`false` 或 `uint64_t` 宏；`CCXXX_CONTAINER` 直接展开为
+> `offsetof` 表达式。
+
 ## ccmap — 侵入式红黑树
 
 头文件: [`include/ccmap.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccmap.h)
@@ -404,8 +410,8 @@ typedef struct ccheap {
 } ccheap_t;
 
 #define CCHEAP_CONTAINER(ptr, type, member) \
-    ((type *)((char *)(ptr) - offsetof(type, member)))
-// 从节点指针恢复父结构体
+    ((type *)((uint8_t *)(ptr) - offsetof(type, member)))
+// 从节点指针恢复父结构体（仅展开 offsetof，不注入全局 container_of）
 ```
 
 ### 编译期配置

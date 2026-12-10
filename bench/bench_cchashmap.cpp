@@ -16,11 +16,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#ifndef container_of
-#define container_of(ptr, type, member) \
-    ((type *)((char *)(ptr) - offsetof(type, member)))
-#endif
-
 /* ── cchashmap (macro mode) ── pre-define node before #include ──────── */
 
 typedef struct cchashmap_node {
@@ -34,9 +29,9 @@ struct cc_entry {
   cchashmap_node_t  node;
 };
 
-#define CCHASHMAP_HASH(n, seed)  ((void)(seed), (uint64_t)container_of((n), struct cc_entry, node)->key)
-#define CCHASHMAP_EQUAL(a, b)    (container_of((a), struct cc_entry, node)->key == \
-                                   container_of((b), struct cc_entry, node)->key)
+#define CCHASHMAP_HASH(n, seed)  ((void)(seed), (uint64_t)CCHASHMAP_CONTAINER((n), struct cc_entry, node)->key)
+#define CCHASHMAP_EQUAL(a, b)    (CCHASHMAP_CONTAINER((a), struct cc_entry, node)->key == \
+                                   CCHASHMAP_CONTAINER((b), struct cc_entry, node)->key)
 
 #include "../include/cchashmap.h"
 

@@ -275,7 +275,7 @@ ccheap_update(&open_set, &n->hn);
 | 4 | `parent*4+k+1` (k=0..3) | 4 路 if |
 | 8 | `parent*8+k+1` (k=0..7) | 8 路 if |
 
-> 子节点比较通过 `#if CCHEAP_ARITY_N > N` 编译期展开，无循环开销。
+> 子节点比较按 `CCHEAP_ARITY` 在编译期展开，无循环开销。
 
 ---
 
@@ -478,7 +478,7 @@ Treap 是二叉搜索树和堆的随机化结合体。每个节点同时维护 *
 | 性质 | 规则 | 实现 |
 | --- | --- | --- |
 | BST 性质 | 左子树 key < 当前 key < 右子树 key | `CCTREAP_COMPARE` |
-| 堆性质 | 当前 priority > 所有子节点 priority (max-heap) | `_TP_PRIO_CMP`（内部）|
+| 堆性质 | 当前 priority > 所有子节点 priority (max-heap) | `CCTREAP_PRIO_CMP`（内部，include 后清理）|
 
 > priority 存储在 `cctreap_node_t::priority` 内，插入时由 xorshift64 自动生成（可通过 `CCTREAP_RAND` 宏替换）。用户无需手动管理。
 

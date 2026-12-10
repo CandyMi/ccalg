@@ -127,35 +127,9 @@
 #define CCRANDOM_H
 
 /* ── header dependencies / uint64_t ──────────────────────────────────────
-** Provide uint64_t on pre-C99 compilers that lack <stdint.h>.
-** C99 / C++11 / MSVC 2010+ / GCC & Clang C89 mode all ship it.             */
+** C99 provides <stdint.h>; C++11 and all supported compilers ship it too.  */
 
-#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L
-  #include <stdint.h>
-#elif defined(_MSC_VER)
-  #if _MSC_VER >= 1600
-    #include <stdint.h>
-  #else
-    typedef unsigned __int64 UINT64_T;
-    #ifndef uint64_t
-      #define uint64_t UINT64_T
-    #endif
-    #ifndef UINT64_C
-      #define UINT64_C(v) v ## ULL
-    #endif
-  #endif
-#elif defined(__GNUC__) || defined(__clang__)
-# include <stdint.h>
-#else
-  /* Unknown — unsigned long long is a common C89 extension */
-  typedef unsigned long long UINT64_T;
-  #ifndef uint64_t
-    #define uint64_t UINT64_T
-  #endif
-  #ifndef UINT64_C
-    #define UINT64_C(v) v ## ULL
-  #endif
-#endif
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {

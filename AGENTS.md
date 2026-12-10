@@ -53,7 +53,9 @@ The container **never allocates or frees user struct memory**.  Exceptions:
 
 ### Container-of idiom
 
-`CCXXX_CONTAINER(ptr, type, member)` — macro wrapping `container_of` / `offsetof`.  Standard loop:
+`CCXXX_CONTAINER(ptr, type, member)` — offsetof-based cast defined per container.
+It expands directly to `((type *)((uint8_t *)(ptr) - offsetof(type, member)))`; no global
+`container_of` / `offsetof` macro is injected into the user's translation unit.  Standard loop:
 
 ```c
 for (ccmap_node_t *n = ccmap_begin(&m); n != ccmap_end(&m); n = ccmap_next(n)) {
@@ -304,13 +306,14 @@ cmake --build build --target check
 1. [ ] Single header `include/ccxxx.h` with `#ifndef CCXXX_H` guard
 2. [ ] `CCXXX_INLINE` portable-inline macro
 3. [ ] Intrusive node `ccxxx_node_t` with `CCXXX_NODE_T` guard (or value-based for vector/flatmap)
-4. [ ] `CCXXX_CONTAINER` → `container_of` (if intrusive)
+4. [ ] `CCXXX_CONTAINER` — direct offsetof-based expansion (if intrusive)
 5. [ ] Comparison/hash dual-mode dispatch (fn ptr + macro)
 6. [ ] `xxx_init` / `xxx_clear` (+ `xxx_destroy` if internal allocation)
 7. [ ] `xxx_insert` / `xxx_find` / `xxx_erase`
 8. [ ] `xxx_begin` / `xxx_end` / `xxx_next` (+ `xxx_prev` if ordered)
 9. [ ] `xxx_size` (+ `xxx_height` if tree)
-10. [ ] Internal helpers prefixed `_xxx_`
+10. [ ] Internal helper macros prefixed `_xxx_` — but any macro exposed in the header
+    MUST be prefixed `CCXXX_` and `#undef`-ed before the closing `#endif`
 11. [ ] BSD license header
 12. [ ] Matching `tests/test_ccxxx.c` + `bench/bench_ccxxx.cpp`
 13. [ ] Update `AGENTS.md`, `docs/api-reference.md`, `docs/algorithms.md`, `docs/index.md`
@@ -365,6 +368,12 @@ choose one style per file.
 
 - C99+ syntax throughout.  No strict C89 mode — the library requires `<stdint.h>`,
   `for`-loop initial declarations, and other C99 features.
+- C mode uses `<stdbool.h>` for `bool` / `true` / `false`; never define these names
+  as macros, and never shim `uint64_t`.  C++ mode uses the built-in `bool`.
+- All internal helper macros MUST use the owning container's prefix and MUST be
+  `#undef`-ed before the header's closing `#endif`, so nothing leaks into the user's
+  translation unit.  Never define unprefixed `container_of`, `offsetof`, `true`,
+  `false`, or `uint64_t`.
 - **A single file MUST NOT mix declaration styles** (e.g. block-start + mid-block
   declarations).  If mixing is detected, STOP and ask which style to normalize to.
 - C++ interop: wrap public declarations in `#ifdef __cplusplus extern "C" {` / `}` if the header may be consumed from C++.

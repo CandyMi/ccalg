@@ -1772,4 +1772,10 @@ ccbi_print(const ccbi_t *z, int base, int newline) CCBI_NOEXCEPT {
 }
 #endif
 
+/* ── internal implementation macros (must not leak into user TUs) ─────── */
+
+#undef CCBI_SPLIT
+#undef CCBI_STR_CHUNK
+#undef CCBI_STR_CHUNK_BASE
+
 #endif /* CCBI_H */

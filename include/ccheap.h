@@ -510,4 +510,13 @@ ccheap_destroy(ccheap_t *heap) CCHEAP_NOEXCEPT
 }
 #endif
 
+/* ── internal implementation macros (must not leak into user TUs) ─────── */
+
+#undef CCHEAP_AT
+#undef CCHEAP_PEEK
+#undef CCHEAP_PARENT
+#undef CCHEAP_CHILD
+#undef CCHEAP_ARITY_N
+#undef CCHEAP_CMP
+
 #endif /* CCHEAP_H */

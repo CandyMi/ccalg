@@ -71,15 +71,8 @@
 
 /* ── container-of ─────────────────────────────────────────────────────── */
 
-#ifndef offsetof
-  #define offsetof(type, member) \
-      ((size_t) &(((type *)0)->member))
-#endif
-#ifndef container_of
-  #define container_of(ptr, type, member) \
+#define CCHASHMAP_CONTAINER(ptr, type, member) \
     ((type *)((uint8_t *)(ptr) - offsetof(type, member)))
-#endif
-#define CCHASHMAP_CONTAINER container_of
 
 /* ── allocator hooks ──────────────────────────────────────────────────── */
 
@@ -144,8 +137,8 @@ typedef struct cchashmap {
 /* ── bucket access helpers ────────────────────────────────────────────── */
 
 /* direct array access — no bounds check (hot path, bounds guaranteed) */
-#define _bget(m, i)   ((m)->buckets[i])
-#define _bset(m, i, n) ((m)->buckets[i] = (n))
+#define CCHASHMAP_BGET(m, i)   ((m)->buckets[i])
+#define CCHASHMAP_BSET(m, i, n) ((m)->buckets[i] = (n))
 
 /* ── internal: resize ─────────────────────────────────────────────────── */
 
@@ -289,5 +282,12 @@ CCHASHMAP_INLINE size_t cchashmap_size(cchashmap_t *m) CCHASHMAP_NOEXCEPT {
 #ifdef __cplusplus
 }
 #endif
+
+/* ── internal implementation macros (must not leak into user TUs) ─────── */
+
+#undef CCHASHMAP_BGET
+#undef CCHASHMAP_BSET
+#undef CCHASHMAP_HASH_CALL
+#undef CCHASHMAP_EQUAL_CALL
 
 #endif /* CCHASHMAP_H */

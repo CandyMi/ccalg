@@ -265,4 +265,9 @@ bool ccunicode_verify(const char *str, size_t len) CCUNICODE_NOEXCEPT
 }
 #endif
 
+/* ── internal implementation macros (must not leak into user TUs) ─────── */
+
+#undef CCUNICODE_UNLIKELY
+#undef CCUNICODE_FALLTHROUGH
+
 #endif /* CCUNICODE_H */

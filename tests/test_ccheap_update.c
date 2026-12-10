@@ -42,8 +42,8 @@ static void check_idxs(ccheap_t *h) {
 /* verify heap property for entire array */
 static void check_heap(ccheap_t *h) {
   for (size_t i = 1; i < h->len; i++) {
-    size_t p = (i - 1) / CCHEAP_ARITY_N;
-    if (CCHEAP_CMP(h, h->data[p], h->data[i]) < 0) {
+    size_t p = (i - 1) / CCHEAP_ARITY;
+    if (CCHEAP_COMPARE(h->data[p], h->data[i]) < 0) {
       printf("  FAIL heap property at %zu (parent %zu)\n", i, p);
       failed++;
       return;

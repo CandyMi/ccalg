@@ -24,9 +24,9 @@ struct entry {
 };
 
 /* macro-mode dispatch: avoids a bug in function-pointer dispatch path */
-#define CCHASHMAP_HASH(n, seed)  ((uint64_t)container_of((n), struct entry, node)->key)
-#define CCHASHMAP_EQUAL(a, b)    (container_of((a), struct entry, node)->key == \
-                                   container_of((b), struct entry, node)->key)
+#define CCHASHMAP_HASH(n, seed)  ((uint64_t)CCHASHMAP_CONTAINER((n), struct entry, node)->key)
+#define CCHASHMAP_EQUAL(a, b)    (CCHASHMAP_CONTAINER((a), struct entry, node)->key == \
+                                   CCHASHMAP_CONTAINER((b), struct entry, node)->key)
 
 #include "../include/cchashmap.h"
 

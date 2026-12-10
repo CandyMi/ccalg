@@ -466,4 +466,8 @@ ccflatmap_sort(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
 }
 #endif
 
+/* ── internal implementation macros (must not leak into user TUs) ─────── */
+
+#undef CCFLATMAP_CMP
+
 #endif /* CCFLATMAP_H */

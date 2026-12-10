@@ -39,15 +39,10 @@
   #endif
 #endif
 
-/* ── C89 bool shim ───────────────────────────────────────────────────── */
+/* ── bool (C++ built-in; C99 <stdbool.h>) ────────────────────────────── */
 
-#if defined(__cplusplus)
-#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L
+#if !defined(__cplusplus)
   #include <stdbool.h>
-#else
-  typedef int  bool;
-  #define true  1
-  #define false 0
 #endif
 
 /* ── portable inline ─────────────────────────────────────────────────── */
@@ -68,17 +63,8 @@
   #define CCLINK_NOEXCEPT
 #endif
 
-#ifndef offsetof
-  #define offsetof(type, member) \
-      ((size_t) &(((type *)0)->member))
-#endif
-
-#ifndef container_of
-  #define container_of(ptr, type, member) \
+#define CCLINK_CONTAINER(ptr, type, member) \
     ((type *)((uint8_t *)(ptr) - offsetof(type, member)))
-#endif
-
-#define CCLINK_CONTAINER container_of
 
 #ifdef __cplusplus
 extern "C" {

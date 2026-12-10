@@ -68,11 +68,11 @@ static int verify_bst(cctreap_node_t *x, cctreap_cmp_t cmp) {
 static int verify_heap(cctreap_node_t *x) {
   if (!x) return 1;
   if (x->child[CCTREAP_LEFT]) {
-    if (_TP_PRIO_CMP(x, x->child[CCTREAP_LEFT]) <= 0) return 0;
+    if (x->priority <= x->child[CCTREAP_LEFT]->priority) return 0;
     if (!verify_heap(x->child[CCTREAP_LEFT])) return 0;
   }
   if (x->child[CCTREAP_RIGHT]) {
-    if (_TP_PRIO_CMP(x, x->child[CCTREAP_RIGHT]) <= 0) return 0;
+    if (x->priority <= x->child[CCTREAP_RIGHT]->priority) return 0;
     if (!verify_heap(x->child[CCTREAP_RIGHT])) return 0;
   }
   return 1;

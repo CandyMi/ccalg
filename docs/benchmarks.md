@@ -64,7 +64,7 @@
 
 ## ccheap vs `std::priority_queue` — 200K 操作
 
-### 函数指针模式（默认，`container_of` 恢复父结构体）
+### 函数指针模式（默认，`CCHEAP_CONTAINER` 恢复父结构体）
 
 | 操作 | ccheap | `std::priority_queue` | 倍率 |
 | --- | --- | --- | --- |
@@ -78,7 +78,7 @@
 | push | 6.22 ms | 3.95 ms | 1.57× |
 | pop | 57.50 ms | 22.11 ms | 2.60× |
 
-> 侵入式指针数组。函数指针模式与 STL 接近；宏模式直接比较 `node.priority` 字段（无需 `container_of`），消除间接调用。
+> 侵入式指针数组。函数指针模式与 STL 接近；宏模式直接比较 `node.priority` 字段（无需 `CCHEAP_CONTAINER` 转换），消除间接调用。
 > 通过 `-DCCHEAP_ARITY=4` / `8` 可切换 D-ary 分叉数。
 
 ## ccvector vs `std::vector` — 500K 操作

@@ -184,4 +184,8 @@ ccshuffle_knuth(void *base, size_t len, size_t sz, void *state,
 }
 #endif
 
+/* ── internal implementation macros (must not leak into user TUs) ─────── */
+
+#undef ccshuffle_swap
+
 #endif /* CCSHUFFLE_H */

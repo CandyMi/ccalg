@@ -9,6 +9,8 @@ A header-only library for high-performance data structures in C/C++.
 
 Compatible with C99 / C++11 / MSVC.  BSD 3-Clause.
 
+Macro-hygienic: internal implementation macros are `#undef`-ed at the end of each header, and the library never injects unprefixed `container_of`, `offsetof`, `true`, `false`, or `uint64_t` macros.
+
 ## Containers
 
 | Container | File | Structure | Allocates? |

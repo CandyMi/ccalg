@@ -87,17 +87,8 @@
   #define CCTREAP_NOEXCEPT
 #endif
 
-#ifndef offsetof
-  #define offsetof(type, member) \
-      ((size_t) &(((type *)0)->member))
-#endif
-
-#ifndef container_of
-  #define container_of(ptr, type, member) \
+#define CCTREAP_CONTAINER(ptr, type, member) \
     ((type *)((uint8_t *)(ptr) - offsetof(type, member)))
-#endif
-
-#define CCTREAP_CONTAINER container_of
 
 #define CCTREAP_LEFT  0
 #define CCTREAP_RIGHT 1
@@ -127,17 +118,17 @@ typedef struct cctreap_node {
 #endif
 
 /* parent accessors — same encoding as ccmap */
-#define _tp_p(n)      ((cctreap_node_t *)((n)->pc & ~(uintptr_t)1))
-#define _tp_sp(n, p)  ((n)->pc = ((n)->pc & 1) | (uintptr_t)(p))
-#define _tp_spc(n, p, c) ((n)->pc = (uintptr_t)(p) | (uintptr_t)(c))
-#define _tp_sz(n)     ((n) ? (n)->size : 0)
+#define CCTREAP_TP_P(n)      ((cctreap_node_t *)((n)->pc & ~(uintptr_t)1))
+#define CCTREAP_TP_SP(n, p)  ((n)->pc = ((n)->pc & 1) | (uintptr_t)(p))
+#define CCTREAP_TP_SPC(n, p, c) ((n)->pc = (uintptr_t)(p) | (uintptr_t)(c))
+#define CCTREAP_TP_SZ(n)     ((n) ? (n)->size : 0)
 
 CCTREAP_INLINE void _tp_upd_sz(cctreap_node_t *n) {
-  n->size = 1 + _tp_sz(n->child[CCTREAP_LEFT]) + _tp_sz(n->child[CCTREAP_RIGHT]);
+  n->size = 1 + CCTREAP_TP_SZ(n->child[CCTREAP_LEFT]) + CCTREAP_TP_SZ(n->child[CCTREAP_RIGHT]);
 }
-#define _tp_upd_path(from)                                    \
+#define CCTREAP_TP_UPD_PATH(from)                                    \
   do { cctreap_node_t *u_ = (from);                           \
-       while (u_) { _tp_upd_sz(u_); u_ = _tp_p(u_); }        \
+       while (u_) { _tp_upd_sz(u_); u_ = CCTREAP_TP_P(u_); }        \
   } while(0)
 
 CCTREAP_INLINE cctreap_node_t *_tp_min(cctreap_node_t *x) {
@@ -209,13 +200,13 @@ CCTREAP_INLINE int64_t _tp_prio_cmp(const cctreap_node_t *a,
   if (a->priority < b->priority) return -1;
   return 0;
 }
-#define _TP_PRIO_CMP(a, b) _tp_prio_cmp((a), (b))
+#define CCTREAP_PRIO_CMP(a, b) _tp_prio_cmp((a), (b))
 
 /* ── transplant ───────────────────────────────────────────────────────── */
 
 CCTREAP_INLINE void _tp_transplant(cctreap_t *m, cctreap_node_t *z, cctreap_node_t *c) {
-  cctreap_node_t *zp = _tp_p(z);
-  if (c) _tp_sp(c, zp);
+  cctreap_node_t *zp = CCTREAP_TP_P(z);
+  if (c) CCTREAP_TP_SP(c, zp);
   if (!zp) { m->root = c; return; }
   zp->child[zp->child[CCTREAP_RIGHT] == z] = c;
 }
@@ -224,28 +215,28 @@ CCTREAP_INLINE void _tp_transplant(cctreap_t *m, cctreap_node_t *z, cctreap_node
 
 CCTREAP_INLINE void _tp_rot_left(cctreap_t *m, cctreap_node_t *x) {
   cctreap_node_t *y  = x->child[CCTREAP_RIGHT];
-  cctreap_node_t *xp = _tp_p(x);
+  cctreap_node_t *xp = CCTREAP_TP_P(x);
   cctreap_node_t *yl = y->child[CCTREAP_LEFT];
   x->child[CCTREAP_RIGHT] = yl;
-  if (yl) _tp_sp(yl, x);
-  _tp_sp(y, xp);
+  if (yl) CCTREAP_TP_SP(yl, x);
+  CCTREAP_TP_SP(y, xp);
   if (!xp) m->root = y;
   else     xp->child[xp->child[CCTREAP_RIGHT] == x] = y;
-  y->child[CCTREAP_LEFT] = x; _tp_sp(x, y);
+  y->child[CCTREAP_LEFT] = x; CCTREAP_TP_SP(x, y);
   _tp_upd_sz(x);
   _tp_upd_sz(y);
 }
 
 CCTREAP_INLINE void _tp_rot_right(cctreap_t *m, cctreap_node_t *x) {
   cctreap_node_t *y  = x->child[CCTREAP_LEFT];
-  cctreap_node_t *xp = _tp_p(x);
+  cctreap_node_t *xp = CCTREAP_TP_P(x);
   cctreap_node_t *yr = y->child[CCTREAP_RIGHT];
   x->child[CCTREAP_LEFT] = yr;
-  if (yr) _tp_sp(yr, x);
-  _tp_sp(y, xp);
+  if (yr) CCTREAP_TP_SP(yr, x);
+  CCTREAP_TP_SP(y, xp);
   if (!xp) m->root = y;
   else     xp->child[xp->child[CCTREAP_RIGHT] == x] = y;
-  y->child[CCTREAP_RIGHT] = x; _tp_sp(x, y);
+  y->child[CCTREAP_RIGHT] = x; CCTREAP_TP_SP(x, y);
   _tp_upd_sz(x);
   _tp_upd_sz(y);
 }
@@ -253,11 +244,11 @@ CCTREAP_INLINE void _tp_rot_right(cctreap_t *m, cctreap_node_t *x) {
 /* ── insert fixup (bubble up by priority) ─────────────────────────────── */
 
 CCTREAP_INLINE void _tp_ins_fix(cctreap_t *m, cctreap_node_t *z) {
-  cctreap_node_t *p = _tp_p(z);
-  while (p && _TP_PRIO_CMP(z, p) > 0) {
+  cctreap_node_t *p = CCTREAP_TP_P(z);
+  while (p && CCTREAP_PRIO_CMP(z, p) > 0) {
     if (z == p->child[CCTREAP_LEFT]) _tp_rot_right(m, p);
     else                             _tp_rot_left(m, p);
-    p = _tp_p(z);
+    p = CCTREAP_TP_P(z);
   }
   (void)m;
 }
@@ -270,7 +261,7 @@ CCTREAP_INLINE void _tp_del_fix(cctreap_t *m, cctreap_node_t *z) {
       _tp_rot_left(m, z);
     else if (!z->child[CCTREAP_RIGHT])
       _tp_rot_right(m, z);
-    else if (_TP_PRIO_CMP(z->child[CCTREAP_LEFT], z->child[CCTREAP_RIGHT]) > 0)
+    else if (CCTREAP_PRIO_CMP(z->child[CCTREAP_LEFT], z->child[CCTREAP_RIGHT]) > 0)
       _tp_rot_right(m, z);
     else
       _tp_rot_left(m, z);
@@ -299,7 +290,7 @@ CCTREAP_INLINE int cctreap_insert(cctreap_t *m, cctreap_node_t *node, cctreap_no
   node->child[CCTREAP_LEFT] = node->child[CCTREAP_RIGHT] = NULL;
   node->size     = 1;
   node->priority = CCTREAP_RAND_NEXT(&m->state);
-  _tp_spc(node, NULL, 0);
+  CCTREAP_TP_SPC(node, NULL, 0);
 #ifndef CCTREAP_COMPARE
   cctreap_cmp_t key_cmp = m->key_cmp;
 #endif
@@ -307,8 +298,8 @@ CCTREAP_INLINE int cctreap_insert(cctreap_t *m, cctreap_node_t *node, cctreap_no
   /* fast path: smaller than current minimum → insert as new first */
   if (m->first && CCTREAP_CMP(node, m->first) < 0) {
     m->first->child[CCTREAP_LEFT] = node;
-    _tp_sp(node, m->first);
-    _tp_upd_path(m->first);
+    CCTREAP_TP_SP(node, m->first);
+    CCTREAP_TP_UPD_PATH(m->first);
     _tp_ins_fix(m, node);
     m->first = node;
     m->size++;
@@ -318,8 +309,8 @@ CCTREAP_INLINE int cctreap_insert(cctreap_t *m, cctreap_node_t *node, cctreap_no
   /* fast path: larger than current maximum → insert as new last */
   if (m->last && CCTREAP_CMP(node, m->last) > 0) {
     m->last->child[CCTREAP_RIGHT] = node;
-    _tp_sp(node, m->last);
-    _tp_upd_path(m->last);
+    CCTREAP_TP_SP(node, m->last);
+    CCTREAP_TP_UPD_PATH(m->last);
     _tp_ins_fix(m, node);
     m->last = node;
     m->size++;
@@ -337,12 +328,12 @@ CCTREAP_INLINE int cctreap_insert(cctreap_t *m, cctreap_node_t *node, cctreap_no
     CCTREAP_PREFETCH_R(x->child[CCTREAP_RIGHT]);
     x = x->child[c > 0];
   }
-  _tp_sp(node, y);
+  CCTREAP_TP_SP(node, y);
   if (!y) { m->root = m->first = m->last = node; }
   else {
     int64_t c = CCTREAP_CMP(node, y);
     y->child[c > 0] = node;
-    _tp_upd_path(y);
+    CCTREAP_TP_UPD_PATH(y);
   }
 
   _tp_ins_fix(m, node);
@@ -379,9 +370,9 @@ CCTREAP_INLINE void cctreap_erase(cctreap_t *m, cctreap_node_t *z) CCTREAP_NOEXC
 
   /* remove the leaf */
   {
-    cctreap_node_t *zp = _tp_p(z);
+    cctreap_node_t *zp = CCTREAP_TP_P(z);
     _tp_transplant(m, z, NULL);
-    _tp_upd_path(zp);
+    CCTREAP_TP_UPD_PATH(zp);
   }
 
   /* recompute cached boundaries */
@@ -394,7 +385,7 @@ CCTREAP_INLINE cctreap_node_t *cctreap_kth(cctreap_t *m, size_t k) CCTREAP_NOEXC
   if (cctreap_unlikely(!m || !m->root || k >= m->size)) return NULL;
   cctreap_node_t *x = m->root;
   while (x) {
-    size_t ls = _tp_sz(x->child[CCTREAP_LEFT]);
+    size_t ls = CCTREAP_TP_SZ(x->child[CCTREAP_LEFT]);
     if (k < ls)       x = x->child[CCTREAP_LEFT];
     else if (k == ls) return x;
     else              { k -= ls + 1; x = x->child[CCTREAP_RIGHT]; }
@@ -411,7 +402,7 @@ CCTREAP_INLINE int64_t cctreap_rank(cctreap_t *m, const cctreap_node_t *probe) C
   int64_t r = 0;
   while (x) {
     int64_t c = CCTREAP_CMP(probe, x);
-    size_t ls = _tp_sz(x->child[CCTREAP_LEFT]);
+    size_t ls = CCTREAP_TP_SZ(x->child[CCTREAP_LEFT]);
     if (c == 0) return r + (int64_t)ls;
     if (c > 0) { r += (int64_t)ls + 1; x = x->child[CCTREAP_RIGHT]; }
     else       { x = x->child[CCTREAP_LEFT]; }
@@ -428,9 +419,9 @@ CCTREAP_INLINE cctreap_node_t *cctreap_rbegin(cctreap_t *m) CCTREAP_NOEXCEPT { r
 CCTREAP_INLINE cctreap_node_t *cctreap_next(cctreap_node_t *x) CCTREAP_NOEXCEPT {
   if (!x) return NULL;
   if (x->child[CCTREAP_RIGHT]) return _tp_min(x->child[CCTREAP_RIGHT]);
-  cctreap_node_t *p = _tp_p(x);
+  cctreap_node_t *p = CCTREAP_TP_P(x);
   while (p && x == p->child[CCTREAP_RIGHT]) {
-    x = p; p = _tp_p(p);
+    x = p; p = CCTREAP_TP_P(p);
     CCTREAP_PREFETCH_R(p);
   }
   return p;
@@ -439,9 +430,9 @@ CCTREAP_INLINE cctreap_node_t *cctreap_next(cctreap_node_t *x) CCTREAP_NOEXCEPT 
 CCTREAP_INLINE cctreap_node_t *cctreap_prev(cctreap_node_t *x) CCTREAP_NOEXCEPT {
   if (!x) return NULL;
   if (x->child[CCTREAP_LEFT]) { x = x->child[CCTREAP_LEFT]; while (x->child[CCTREAP_RIGHT]) { CCTREAP_PREFETCH_R(x->child[CCTREAP_RIGHT]); x = x->child[CCTREAP_RIGHT]; } return x; }
-  cctreap_node_t *p = _tp_p(x);
+  cctreap_node_t *p = CCTREAP_TP_P(x);
   while (p && x == p->child[CCTREAP_LEFT]) {
-    x = p; p = _tp_p(p);
+    x = p; p = CCTREAP_TP_P(p);
     CCTREAP_PREFETCH_R(p);
   }
   return p;
@@ -477,5 +468,17 @@ CCTREAP_INLINE int cctreap_height(const cctreap_t *m) CCTREAP_NOEXCEPT {
 #ifdef __cplusplus
 }
 #endif
+
+/* ── internal implementation macros (must not leak into user TUs) ─────── */
+
+#undef CCTREAP_TP_P
+#undef CCTREAP_TP_SP
+#undef CCTREAP_TP_SPC
+#undef CCTREAP_TP_SZ
+#undef CCTREAP_TP_UPD_PATH
+#undef CCTREAP_PRIO_CMP
+#undef CCTREAP_CMP
+#undef CCTREAP_PREFETCH_R
+#undef CCTREAP_PREFETCH_W
 
 #endif /* CCTREAP_H */

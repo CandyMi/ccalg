@@ -25,14 +25,8 @@
   #endif
 #endif
 
-#if defined(__cplusplus)
-  /* C++ has built-in bool */
-#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L
+#if !defined(__cplusplus)
   #include <stdbool.h>
-#else
-  typedef int  bool;
-  #define true  1
-  #define false 0
 #endif
 
 #if defined(__cplusplus) || (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L)
@@ -51,17 +45,8 @@
   #define CCLIST_NOEXCEPT
 #endif
 
-#ifndef offsetof
-  #define offsetof(type, member) \
-      ((size_t) &(((type *)0)->member))
-#endif
-
-#ifndef container_of
-  #define container_of(ptr, type, member) \
+#define CCLIST_CONTAINER(ptr, type, member) \
     ((type *)((uint8_t *)(ptr) - offsetof(type, member)))
-#endif
-
-#define CCLIST_CONTAINER container_of
 
 #ifdef __cplusplus
 extern "C" {

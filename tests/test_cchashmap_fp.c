@@ -31,7 +31,7 @@ struct entry {
 
 /* ── container-of helper ──────────────────────────────────────────────── */
 static struct entry *E(const cchashmap_node_t *n) {
-  return (struct entry *)((uint8_t *)n - offsetof(struct entry, node));
+  return CCHASHMAP_CONTAINER(n, struct entry, node);
 }
 
 /* ── function-pointer callbacks ───────────────────────────────────────── */

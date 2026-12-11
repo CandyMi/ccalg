@@ -191,6 +191,22 @@ TEST(roundtrip_musical) {
   ASSERT(roundtrip(0x1D11E) == 0);
 }
 
+TEST(roundtrip_unicode_18_blocks) {
+  /* Unicode 18.0 additions: Proto-Cuneiform numerals (U+12550),
+   * Jurchen (U+18E00), Seal (U+3D000), and the CJK Ext D endpoint
+   * extended to U+2B81E.  All are ordinary scalar values, so the
+   * codec requires no repertoire-specific handling. */
+  ASSERT(roundtrip(0x12550) == 0);
+  ASSERT(roundtrip(0x18E00) == 0);
+  ASSERT(roundtrip(0x3D000) == 0);
+  ASSERT(roundtrip(0x2B81E) == 0);
+
+  /* Literal 4-byte encodings must also pass verify(). */
+  ASSERT(ccunicode_verify("\xF0\x92\x95\x90", 4) == true);  /* U+12550 */
+  ASSERT(ccunicode_verify("\xF0\x98\xB8\x80", 4) == true);  /* U+18E00 */
+  ASSERT(ccunicode_verify("\xF0\xBD\x80\x80", 4) == true);  /* U+3D000 */
+}
+
 /* ── error handling ───────────────────────────────────────────────────── */
 
 TEST(reject_null_str) {
@@ -364,6 +380,7 @@ int main(void) {
   RUN(roundtrip_boundaries);
   RUN(roundtrip_cjk);
   RUN(roundtrip_musical);
+  RUN(roundtrip_unicode_18_blocks);
 
   RUN(reject_null_str);
   RUN(reject_null_val);

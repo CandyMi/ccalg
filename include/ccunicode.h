@@ -4,7 +4,7 @@
 **
 **  UTF-8 ↔ UCS-4 codec.  Self-contained, zero external dependencies.
 **
-**  Compliant with Unicode 17.0 / RFC 3629.
+**  Compliant with Unicode 18.0 / RFC 3629.
 **    - 1–4 byte sequences, overlong rejection, surrogate rejection
 **    - ASCII fast path, 256-byte lookup table, unrolled switch
 **    - Branchless encoder, fall-through decoder

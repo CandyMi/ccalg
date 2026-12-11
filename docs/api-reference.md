@@ -814,7 +814,7 @@ int cctreap_height(const cctreap_t *m);
 
 头文件: [`include/ccunicode.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccunicode.h)
 
-自包含的 UTF-8 与 UCS-4 互转编解码器，遵循 Unicode 17.0 / RFC 3629。
+自包含的 UTF-8 与 UCS-4 互转编解码器，遵循 Unicode 18.0 / RFC 3629。
 
 - 支持 1–4 字节序列，拒绝超长编码、代理对（U+D800–U+DFFF）
 - ASCII 快速路径，256 字节查找表分类首字节，无分支编码器
@@ -823,11 +823,14 @@ int cctreap_height(const cctreap_t *m);
 ### 函数
 
 ```c
-int ccunicode_to_codepoint(const char *str, int len, uint32_t *val);
+int ccunicode_to_codepoint(const char *str, size_t len, uint32_t *val);
 // UTF-8 → UCS-4。返回消耗字节数 1–4（成功）或 0（失败）。
 
 bool ccunicode_from_codepoint(uint32_t val, char str[4], int *len);
 // UCS-4 → UTF-8。*len 输出写入字节数。true 成功，false 非法码点。
+
+bool ccunicode_verify(const char *str, size_t len);
+// 校验缓冲区是否为合法 UTF-8。true 全部合法，false 存在非法序列。
 ```
 
 ### 编译期配置

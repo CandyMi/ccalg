@@ -218,7 +218,7 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
 
 ### ccunicode — UTF-8 Codec
 - Pure functions, zero state.  256-byte `seq_len[]` table for first-byte classification.
-- Overlong/surrogate/>U+10FFFF rejection.  Unicode 17.0 / RFC 3629.
+- Overlong/surrogate/>U+10FFFF rejection.  Unicode 18.0 / RFC 3629.
 
 ### ccrandom — PRNG
 - 3 engines: 128 (Xoroshiro128++), 256 (Xoshiro256**), 512 (Xoshiro512**).

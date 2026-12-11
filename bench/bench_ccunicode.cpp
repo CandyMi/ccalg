@@ -187,6 +187,124 @@ int main() {
            ms(t0, t1), (double)iterations / ms(t0, t1) * 1000 / 1e6);
   }
 
+  /* ── isspace (ASCII non-space) ───────────────────────────── */
+  {
+    int iterations = 10000000;
+    auto t0 = clk::now();
+    for (int i = 0; i < iterations; i++) {
+      sink_cp = ccunicode_isspace((uint32_t)('a' + (i & 15)));
+    }
+    auto t1 = clk::now();
+    printf("isspace ASCII        : %8.2f ms  (%4.0f M/s)\n",
+           ms(t0, t1), (double)iterations / ms(t0, t1) * 1000 / 1e6);
+  }
+
+  /* ── isspace (CJK non-space) ─────────────────────────────── */
+  {
+    int iterations = 10000000;
+    auto t0 = clk::now();
+    for (int i = 0; i < iterations; i++) {
+      sink_cp = ccunicode_isspace(0x4E00u + (uint32_t)(i & 0xFF));
+    }
+    auto t1 = clk::now();
+    printf("isspace CJK          : %8.2f ms  (%4.0f M/s)\n",
+           ms(t0, t1), (double)iterations / ms(t0, t1) * 1000 / 1e6);
+  }
+
+  /* ── isspace (White_Space set, all 25 code points) ───────── */
+  {
+    static const uint32_t ws[] = {
+      0x0009, 0x000A, 0x000B, 0x000C, 0x000D,
+      0x0020, 0x0085, 0x00A0, 0x1680,
+      0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
+      0x2007, 0x2008, 0x2009, 0x200A,
+      0x2028, 0x2029, 0x202F, 0x205F, 0x3000
+    };
+    int iterations = 10000000;
+    int k = 0;
+    auto t0 = clk::now();
+    for (int i = 0; i < iterations; i++) {
+      sink_cp = ccunicode_isspace(ws[k]);
+      if (++k == 25) k = 0;
+    }
+    auto t1 = clk::now();
+    printf("isspace White_Space  : %8.2f ms  (%4.0f M/s)\n",
+           ms(t0, t1), (double)iterations / ms(t0, t1) * 1000 / 1e6);
+  }
+
+  /* ── isspace_utf8 (mixed ASCII / 2-byte / 3-byte) ────────── */
+  {
+    static const char *utf8_mix[] = { " ", "\t", "A", "\xC2\x85", "\xE3\x80\x80" };
+    static const size_t utf8_mix_len[] = { 1, 1, 1, 2, 3 };
+    int iterations = 10000000;
+    int k = 0;
+    auto t0 = clk::now();
+    for (int i = 0; i < iterations; i++) {
+      sink_bytes = ccunicode_isspace_utf8(utf8_mix[k], utf8_mix_len[k]);
+      if (++k == 5) k = 0;
+    }
+    auto t1 = clk::now();
+    printf("isspace_utf8 mixed   : %8.2f ms  (%4.0f M/s)\n",
+           ms(t0, t1), (double)iterations / ms(t0, t1) * 1000 / 1e6);
+  }
+
+  /* ── is_ascii_utf8 ───────────────────────────────────────── */
+  {
+    size_t len = strlen(ascii_text);
+    int iterations = 10000000;
+    auto t0 = clk::now();
+    for (int i = 0; i < iterations; i++) {
+      sink_bytes = ccunicode_is_ascii_utf8(ascii_text, len);
+    }
+    auto t1 = clk::now();
+    printf("is_ascii ASCII       : %8.2f ms  (%5.0f MB/s)\n",
+           ms(t0, t1), (double)iterations * (double)len / ms(t0, t1) * 1000 / 1e6);
+  }
+
+  /* ── is_ascii_utf8 on CJK (fails on first word) ──────────── */
+  {
+    size_t len = strlen((const char *)cjk_utf8);
+    int iterations = 10000000;
+    auto t0 = clk::now();
+    for (int i = 0; i < iterations; i++) {
+      sink_bytes = ccunicode_is_ascii_utf8((const char *)cjk_utf8, len);
+    }
+    auto t1 = clk::now();
+    printf("is_ascii CJK         : %8.2f ms  (%4.0f M/s)\n",
+           ms(t0, t1), (double)iterations / ms(t0, t1) * 1000 / 1e6);
+  }
+
+  /* ── count code points ───────────────────────────────────── */
+  {
+    size_t len = strlen(ascii_text);
+    /* Indirect call through a volatile pointer: the compiler cannot inline
+     * count() and constant-fold the result for this static buffer. */
+    int64_t (*volatile count_fn)(const char *, size_t) = ccunicode_count;
+    int iterations = 1000000;
+    auto t0 = clk::now();
+    for (int i = 0; i < iterations; i++) {
+      sink_cp = (uint32_t)count_fn(ascii_text, len);
+    }
+    auto t1 = clk::now();
+    printf("count ASCII          : %8.2f ms  (%5.0f MB/s)\n",
+           ms(t0, t1), (double)iterations * (double)len / ms(t0, t1) * 1000 / 1e6);
+  }
+
+  /* ── is_blank (mixed code points) ────────────────────────── */
+  {
+    static const uint32_t mixed[] = { 0x20, 0x4E2D, 0x09, 0x3000, 0x41, 0xA0 };
+    int iterations = 10000000;
+    int k = 0;
+    auto t0 = clk::now();
+    for (int i = 0; i < iterations; i++) {
+      sink_cp = ccunicode_is_blank(mixed[k]);
+      if (++k == 6) k = 0;
+    }
+    auto t1 = clk::now();
+    printf("is_blank mixed       : %8.2f ms  (%4.0f M/s)\n",
+           ms(t0, t1), (double)iterations / ms(t0, t1) * 1000 / 1e6);
+  }
+
   printf("\n");
   return 0;
 }

@@ -355,6 +355,202 @@ TEST(decode_mixed_string) {
   ASSERT(n == 4); ASSERT(cp == 0x1F600);
 }
 
+/* ── Unicode White_Space ──────────────────────────────────────────────── */
+
+/* The 25 White_Space code points of Unicode 18.0. */
+static const uint32_t ws_cps[] = {
+  0x0009, 0x000A, 0x000B, 0x000C, 0x000D,
+  0x0020, 0x0085, 0x00A0, 0x1680,
+  0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
+  0x2007, 0x2008, 0x2009, 0x200A,
+  0x2028, 0x2029, 0x202F, 0x205F, 0x3000
+};
+
+TEST(isspace_whitespace_set) {
+  size_t i;
+  for (i = 0; i < sizeof(ws_cps) / sizeof(ws_cps[0]); i++)
+    ASSERT(ccunicode_isspace(ws_cps[i]));
+}
+
+TEST(isspace_reject_near_misses) {
+  static const uint32_t bad[] = {
+    0x0000, 0x0008, 0x000E, 0x001F, 0x0021, 0x007F,
+    0x0084, 0x0086, 0x009F, 0x00A1, 0x00FF,
+    0x167F, 0x1681, 0x1FFF,
+    0x200B, 0x2027, 0x202A, 0x202E, 0x2030, 0x205E, 0x2060, 0x206F,
+    0x2FFF, 0x3001,
+    0xD800, 0xDFFF, 0x10FFFF, 0x110000
+  };
+  size_t i;
+  for (i = 0; i < sizeof(bad) / sizeof(bad[0]); i++)
+    ASSERT(!ccunicode_isspace(bad[i]));
+}
+
+TEST(isspace_ascii_exhaustive) {
+  uint32_t cp;
+  for (cp = 0; cp < 0x80; cp++) {
+    bool expect = (cp >= 0x09 && cp <= 0x0D) || cp == 0x20;
+    ASSERT(ccunicode_isspace(cp) == expect);
+  }
+}
+
+TEST(isspace_utf8) {
+  /* ASCII space, tab, NEL (C2 85), NBSP (C2 A0), ideographic space (E3 80 80) */
+  ASSERT(ccunicode_isspace_utf8(" ", 1) == 1);
+  ASSERT(ccunicode_isspace_utf8("\t", 1) == 1);
+  ASSERT(ccunicode_isspace_utf8("\xC2\x85", 2) == 2);
+  ASSERT(ccunicode_isspace_utf8("\xC2\xA0", 2) == 2);
+  ASSERT(ccunicode_isspace_utf8("\xE3\x80\x80", 3) == 3);
+
+  /* Non-space characters and invalid input return 0. */
+  ASSERT(ccunicode_isspace_utf8("A", 1) == 0);
+  ASSERT(ccunicode_isspace_utf8("\xE4\xB8\xAD", 3) == 0);  /* U+4E2D */
+  ASSERT(ccunicode_isspace_utf8("\xE3\x80", 2) == 0);      /* truncated */
+  ASSERT(ccunicode_isspace_utf8(NULL, 1) == 0);
+  ASSERT(ccunicode_isspace_utf8(" ", 0) == 0);
+}
+
+/* ── Unicode character predicates ─────────────────────────────────────── */
+
+TEST(is_newline) {
+  static const uint32_t nl[] = { 0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029 };
+  size_t i;
+  for (i = 0; i < sizeof(nl) / sizeof(nl[0]); i++)
+    ASSERT(ccunicode_is_newline(nl[i]));
+  ASSERT(!ccunicode_is_newline(0x09));
+  ASSERT(!ccunicode_is_newline(0x20));
+  ASSERT(!ccunicode_is_newline(0x0E));
+  ASSERT(!ccunicode_is_newline(0x2027));
+  ASSERT(!ccunicode_is_newline(0x202A));
+  ASSERT(!ccunicode_is_newline(0x110000));
+}
+
+TEST(is_blank) {
+  static const uint32_t blank[] = {
+    0x09, 0x20, 0xA0, 0x1680,
+    0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
+    0x2007, 0x2008, 0x2009, 0x200A,
+    0x202F, 0x205F, 0x3000
+  };
+  size_t i;
+  for (i = 0; i < sizeof(blank) / sizeof(blank[0]); i++)
+    ASSERT(ccunicode_is_blank(blank[i]));
+  ASSERT(!ccunicode_is_blank(0x0A));
+  ASSERT(!ccunicode_is_blank(0x0B));
+  ASSERT(!ccunicode_is_blank(0x0C));
+  ASSERT(!ccunicode_is_blank(0x0D));
+  ASSERT(!ccunicode_is_blank(0x85));
+  ASSERT(!ccunicode_is_blank(0x2028));
+  ASSERT(!ccunicode_is_blank(0x2029));
+  ASSERT(!ccunicode_is_blank(0x200B));
+  ASSERT(!ccunicode_is_blank(0x110000));
+}
+
+TEST(is_control) {
+  ASSERT(ccunicode_is_control(0x00));
+  ASSERT(ccunicode_is_control(0x1F));
+  ASSERT(ccunicode_is_control(0x7F));
+  ASSERT(ccunicode_is_control(0x80));
+  ASSERT(ccunicode_is_control(0x9F));
+  ASSERT(!ccunicode_is_control(0x20));
+  ASSERT(!ccunicode_is_control(0x7E));
+  ASSERT(!ccunicode_is_control(0xA0));
+  ASSERT(!ccunicode_is_control(0x2028));
+  ASSERT(!ccunicode_is_control(0x110000));
+}
+
+TEST(is_ascii_surrogate_scalar) {
+  ASSERT(ccunicode_is_ascii(0x00));
+  ASSERT(ccunicode_is_ascii(0x7F));
+  ASSERT(!ccunicode_is_ascii(0x80));
+  ASSERT(!ccunicode_is_ascii(0x110000));
+
+  ASSERT(ccunicode_is_surrogate(0xD800));
+  ASSERT(ccunicode_is_surrogate(0xDFFF));
+  ASSERT(!ccunicode_is_surrogate(0xD7FF));
+  ASSERT(!ccunicode_is_surrogate(0xE000));
+  ASSERT(!ccunicode_is_surrogate(0x110000));
+
+  ASSERT(ccunicode_is_scalar(0x00));
+  ASSERT(ccunicode_is_scalar(0xD7FF));
+  ASSERT(ccunicode_is_scalar(0xE000));
+  ASSERT(ccunicode_is_scalar(0x10FFFF));
+  ASSERT(!ccunicode_is_scalar(0xD800));
+  ASSERT(!ccunicode_is_scalar(0xDFFF));
+  ASSERT(!ccunicode_is_scalar(0x110000));
+}
+
+TEST(is_zero_width_bom) {
+  ASSERT(ccunicode_is_zero_width(0x200B));
+  ASSERT(ccunicode_is_zero_width(0x200C));
+  ASSERT(ccunicode_is_zero_width(0x200D));
+  ASSERT(ccunicode_is_zero_width(0x2060));
+  ASSERT(ccunicode_is_zero_width(0x180E));
+  ASSERT(ccunicode_is_zero_width(0xFEFF));
+  ASSERT(!ccunicode_is_zero_width(0x00AD));   /* soft hyphen is Cf, not zero-width */
+  ASSERT(!ccunicode_is_zero_width(0x200A));
+  ASSERT(!ccunicode_is_zero_width(0x200E));
+  ASSERT(!ccunicode_is_zero_width(0x2061));
+  ASSERT(!ccunicode_is_zero_width(0x110000));
+
+  ASSERT(ccunicode_is_bom(0xFEFF));
+  ASSERT(!ccunicode_is_bom(0x200B));
+}
+
+/* ── string-level helpers ─────────────────────────────────────────────── */
+
+TEST(is_ascii_utf8) {
+  ASSERT(ccunicode_is_ascii_utf8("hello", 5));
+  ASSERT(ccunicode_is_ascii_utf8("", 0));
+  ASSERT(ccunicode_is_ascii_utf8(NULL, 0));
+  ASSERT(!ccunicode_is_ascii_utf8(NULL, 1));
+  ASSERT(!ccunicode_is_ascii_utf8("\xE4\xB8\xAD", 3));
+  ASSERT(!ccunicode_is_ascii_utf8("\x80", 1));
+  /* crosses the 8-byte word-scan boundary */
+  ASSERT(ccunicode_is_ascii_utf8("12345678", 8));
+  ASSERT(ccunicode_is_ascii_utf8("1234567890123456", 16));
+  ASSERT(!ccunicode_is_ascii_utf8("12345678\x80", 9));
+  ASSERT(!ccunicode_is_ascii_utf8("123456789012345\xE4", 17));
+}
+
+TEST(count_codepoints) {
+  ASSERT(ccunicode_count("hello", 5) == 5);
+  ASSERT(ccunicode_count("", 0) == 0);
+  ASSERT(ccunicode_count(NULL, 0) == 0);
+  ASSERT(ccunicode_count(NULL, 1) == -1);
+  ASSERT(ccunicode_count("\xE4\xB8\xAD", 3) == 1);
+  ASSERT(ccunicode_count("A\xE4\xB8\xAD\xF0\x9F\x98\x80", 8) == 3);
+  ASSERT(ccunicode_count("\xE3\x80", 2) == -1);
+  ASSERT(ccunicode_count("\x80", 1) == -1);
+}
+
+TEST(is_all_space) {
+  ASSERT(ccunicode_is_all_space("", 0));
+  ASSERT(ccunicode_is_all_space(" \t\r\n", 4));
+  ASSERT(ccunicode_is_all_space("\xC2\xA0", 2));      /* NBSP */
+  ASSERT(ccunicode_is_all_space("\xE3\x80\x80", 3));  /* U+3000 */
+  ASSERT(!ccunicode_is_all_space(" a", 2));
+  ASSERT(!ccunicode_is_all_space("\xE4\xB8\xAD", 3));
+  ASSERT(!ccunicode_is_all_space(NULL, 1));
+  ASSERT(!ccunicode_is_all_space("\xE3\x80", 2));
+}
+
+TEST(seq_len) {
+  ASSERT(ccunicode_seq_len(0x00) == 1);
+  ASSERT(ccunicode_seq_len(0x7F) == 1);
+  ASSERT(ccunicode_seq_len(0x80) == 0);
+  ASSERT(ccunicode_seq_len(0xBF) == 0);
+  ASSERT(ccunicode_seq_len(0xC0) == 0);
+  ASSERT(ccunicode_seq_len(0xC2) == 2);
+  ASSERT(ccunicode_seq_len(0xDF) == 2);
+  ASSERT(ccunicode_seq_len(0xE0) == 3);
+  ASSERT(ccunicode_seq_len(0xEF) == 3);
+  ASSERT(ccunicode_seq_len(0xF0) == 4);
+  ASSERT(ccunicode_seq_len(0xF4) == 4);
+  ASSERT(ccunicode_seq_len(0xF5) == 0);
+  ASSERT(ccunicode_seq_len(0xFF) == 0);
+}
+
 /* ── main ─────────────────────────────────────────────────────────────── */
 
 int main(void) {
@@ -401,6 +597,22 @@ int main(void) {
 
   RUN(decode_ascii_string);
   RUN(decode_mixed_string);
+
+  RUN(isspace_whitespace_set);
+  RUN(isspace_reject_near_misses);
+  RUN(isspace_ascii_exhaustive);
+  RUN(isspace_utf8);
+
+  RUN(is_newline);
+  RUN(is_blank);
+  RUN(is_control);
+  RUN(is_ascii_surrogate_scalar);
+  RUN(is_zero_width_bom);
+
+  RUN(is_ascii_utf8);
+  RUN(count_codepoints);
+  RUN(is_all_space);
+  RUN(seq_len);
 
   printf("\n%d passed, %d failed\n", passed, failed);
   return failed > 0 ? 1 : 0;

@@ -29,7 +29,7 @@
 | [ccvector.h](include/ccvector.h) | `ccvector_t` / `ccvector_node_t` | Dynamic array (value-based) |
 | [ccflatmap.h](include/ccflatmap.h) | `ccflatmap_t` / `ccflatmap_node_t` | Sorted-array map (value-based) |
 | [cctreap.h](include/cctreap.h) | `cctreap_t` / `cctreap_node_t` | Intrusive treap (BST + max-heap, order statistics) |
-| [ccunicode.h](include/ccunicode.h) | — | UTF-8 ↔ UCS-4 codec |
+| [ccunicode.h](include/ccunicode.h) | — | UTF-8 ↔ UCS-4 codec + character/string predicates |
 | [ccrandom.h](include/ccrandom.h) | `ccrandom128_t` / `ccrandom256_t` / `ccrandom512_t` | Non-cryptographic PRNG (Xoroshiro128++ / Xoshiro256** / Xoshiro512**) |
 | [ccshuffle.h](include/ccshuffle.h) | — | Fisher-Yates (Knuth) shuffle for contiguous arrays |
 | [ccbits.h](include/ccbits.h) | — | Bit manipulation (popcount, clz, ctz, rotl/rotr, bswap, bitrev, bit_width, parity, mask_low, sign_ext) |
@@ -219,6 +219,13 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
 ### ccunicode — UTF-8 Codec
 - Pure functions, zero state.  256-byte `seq_len[]` table for first-byte classification.
 - Overlong/surrogate/>U+10FFFF rejection.  Unicode 18.0 / RFC 3629.
+- `ccunicode_isspace(cp)` — 25 White_Space code points, ASCII fast path +
+  32-byte bitmap for U+2000–U+20FF; locale-independent.  `_utf8` variant returns
+  bytes consumed or 0.
+- Zero-table predicates: `is_newline`, `is_blank`, `is_control`, `is_ascii`,
+  `is_surrogate`, `is_scalar`, `is_zero_width`, `is_bom`.
+- String helpers: `is_ascii_utf8` (8-byte word scan), `count` (code points, -1 on
+  invalid), `is_all_space`, `seq_len` (first-byte sequence length).
 
 ### ccrandom — PRNG
 - 3 engines: 128 (Xoroshiro128++), 256 (Xoshiro256**), 512 (Xoshiro512**).
@@ -259,7 +266,7 @@ cmake --build build --target bench    # build + benchmark
 | `test_cctreap.c` | Treap |
 | `test_ccrandom.c` | PRNG (Xoroshiro128++ / Xoshiro256** / Xoshiro512**) |
 | `test_ccshuffle.c` | Fisher-Yates shuffle |
-| `test_ccunicode.c` | UTF-8 ↔ UCS-4 codec |
+| `test_ccunicode.c` | UTF-8 ↔ UCS-4 codec + char/string predicates |
 | `test_ccunicode_verify.c` | UTF-8 edge-case verification |
 | `test_ccheap_update.c` | D-ary heap decrease-key |
 | `test_ccbi.c` | Big-integer (arbitrary-precision arithmetic) |
@@ -293,7 +300,7 @@ cmake --build build --target check
 | `bench_ccflatmap.cpp` | ccflatmap vs ccmap vs `std::map` | 50K |
 | `bench_cctreap.cpp` | cctreap vs `std::map` (incl. kth/rank) | 100K |
 | `bench_ccrandom.cpp` | ccrandom128/ccrandom256 vs `std::mt19937` | 20M draws |
-| `bench_ccunicode.cpp` | ccunicode UTF-8 encode/decode throughput | ASCII / CJK / 4-byte |
+| `bench_ccunicode.cpp` | ccunicode encode/decode/predicate throughput | ASCII / CJK / 4-byte / White_Space |
 | `bench_ccmap_prefetch.cpp` | ccmap with/without CCMAP_PREFETCH | 100K |
 | `bench_ccshuffle.cpp` | ccshuffle_knuth vs `std::shuffle` | 100K / 1M |
 | `bench_ccbits.cpp` | Bit primitives (popcount, clz, ctz, bswap) throughput | 10M |

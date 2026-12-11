@@ -823,6 +823,8 @@ int cctreap_height(const cctreap_t *m);
 ### 函数
 
 ```c
+/* 编解码 */
+
 int ccunicode_to_codepoint(const char *str, size_t len, uint32_t *val);
 // UTF-8 → UCS-4。返回消耗字节数 1–4（成功）或 0（失败）。
 
@@ -831,6 +833,55 @@ bool ccunicode_from_codepoint(uint32_t val, char str[4], int *len);
 
 bool ccunicode_verify(const char *str, size_t len);
 // 校验缓冲区是否为合法 UTF-8。true 全部合法，false 存在非法序列。
+
+/* 字符判定：均为纯函数，与 locale 无关、不依赖 <ctype.h> */
+
+bool ccunicode_isspace(uint32_t cp);
+// Unicode White_Space（25 个码点）。零宽字符 U+200B/U+FEFF 不属于空白。
+
+int ccunicode_isspace_utf8(const char *str, size_t len);
+// 下一个 UTF-8 字符是 White_Space 时返回消耗字节数 1–4；否则 0。
+
+bool ccunicode_is_newline(uint32_t cp);
+// 行终止符：U+000A–U+000D、U+0085、U+2028、U+2029。CRLF 为两个码点。
+
+bool ccunicode_is_blank(uint32_t cp);
+// 水平空白：U+0009 + Zs 类别（U+0020、U+00A0、U+1680、U+2000–U+200A、
+// U+202F、U+205F、U+3000）。
+
+bool ccunicode_is_control(uint32_t cp);
+// Unicode Cc：U+0000–U+001F、U+007F–U+009F。
+
+bool ccunicode_is_ascii(uint32_t cp);
+// cp < 0x80。
+
+bool ccunicode_is_surrogate(uint32_t cp);
+// U+D800–U+DFFF。
+
+bool ccunicode_is_scalar(uint32_t cp);
+// Unicode 标量值：≤ U+10FFFF 且非代理。
+
+bool ccunicode_is_zero_width(uint32_t cp);
+// U+200B、U+200C、U+200D、U+2060、U+180E、U+FEFF。
+// U+00AD（软连字符）是 Cf 但不属于零宽，故意排除。
+
+bool ccunicode_is_bom(uint32_t cp);
+// U+FEFF。
+
+/* 字符串级判定 */
+
+bool ccunicode_is_ascii_utf8(const char *str, size_t len);
+// 缓冲区每个字节都 < 0x80 时返回 true（NULL 仅当 len == 0 时为 true）。
+
+int64_t ccunicode_count(const char *str, size_t len);
+// 返回码点数；NULL 且 len > 0、或非法 UTF-8 返回 -1。
+
+bool ccunicode_is_all_space(const char *str, size_t len);
+// 全部码点均为 White_Space 时返回 true；空缓冲区返回 true；
+// 非法 UTF-8 或 NULL 返回 false。
+
+int ccunicode_seq_len(uint8_t first);
+// 首字节对应的 UTF-8 序列长度（1–4），非法首字节返回 0。
 ```
 
 ### 编译期配置
@@ -845,6 +896,12 @@ bool ccunicode_verify(const char *str, size_t len);
 - 解码器：首字节查表（256B `seq_len`）→ 展开 switch 逐 case 处理，无循环、无跳转表开销
 - 编码器：无分支计算字节数（`1 + (val > 0x7F) + ...`，编译器降级为 SETcc/CMOV）→ 首字节查表 → fall-through switch 写连续字节
 - ASCII 路径（占比 70–90%）立即返回，不触碰查找表
+- 空白判定：ASCII 快路径（`cp < 0x80`）→ U+2000–U+20FF 的 32B 位图 → 4 个标量比较；
+  非 ASCII 常见字符一次范围检查即返回，表仅 32B，热路径约 4–6 条指令
+- 其他字符判定：全部为算术/标量比较（`is_newline` 7 项、`is_control` 2 段、
+  `is_surrogate`/`is_scalar` 各 1 个范围），无额外查找表
+- 字符串级：`is_ascii_utf8` 每次处理 8 字节（`memcpy` + `0x8080…` 掩码，尾部逐字节）；
+  `count` 复用解码循环并对 ASCII 走逐字节快路径
 
 ---
 

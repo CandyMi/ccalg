@@ -2,8 +2,8 @@
 **  LICENSE: BSD
 **  Author: CandyMi[https://github.com/candymi]
 **
-**  Test suite for ccrandom (128-bit & 256-bit PRNGs)
-**  Build:  gcc -std=c99 -Wall -Wextra -o test_ccrandom test_ccrandom.c && ./test_ccrandom
+**  Test suite for ccrandom (128-bit, 256-bit & 512-bit PRNGs)
+**  Build:  cmake --build build --target check
 */
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,6 +52,18 @@ TEST(init_next_256) {
   (void)a; (void)b; (void)c;
 }
 
+/* ── init + basic next (ccrandom512) ──────────────────────────────────── */
+
+TEST(init_next_512) {
+  ccrandom512_t rng;
+  ccrandom512_init(&rng, 42ULL);
+  uint64_t a = ccrandom512_next(&rng);
+  uint64_t b = ccrandom512_next(&rng);
+  uint64_t c = ccrandom512_next(&rng);
+  ASSERT(a != 0 || b != 0 || c != 0);
+  (void)a; (void)b; (void)c;
+}
+
 /* ── deterministic: same seed → same sequence (128) ──────────────────── */
 
 TEST(deterministic_128) {
@@ -74,6 +86,17 @@ TEST(deterministic_256) {
   }
 }
 
+/* ── deterministic: same seed → same sequence (512) ──────────────────── */
+
+TEST(deterministic_512) {
+  ccrandom512_t a, b;
+  ccrandom512_init(&a, 67890ULL);
+  ccrandom512_init(&b, 67890ULL);
+  for (int i = 0; i < 1000; i++) {
+    ASSERT(ccrandom512_next(&a) == ccrandom512_next(&b));
+  }
+}
+
 /* ── zero seed is valid and produces non-trivial output ───────────────── */
 
 TEST(zero_seed_valid) {
@@ -92,6 +115,11 @@ TEST(zero_seed_valid) {
   ASSERT(zero_state != 0);
   uint64_t v256 = ccrandom256_next(&r256);
   ASSERT(v256 != 0);
+
+  ccrandom512_t r512;
+  ccrandom512_init(&r512, 0ULL);
+  uint64_t v512 = ccrandom512_next(&r512);
+  ASSERT(v512 != 0);
 }
 
 /* ── different seeds → different sequences ────────────────────────────── */
@@ -125,6 +153,14 @@ TEST(f32_in_range) {
     ASSERT(f >= 0.0f);
     ASSERT(f < 1.0f);
   }
+
+  ccrandom512_t r512;
+  ccrandom512_init(&r512, 99ULL);
+  for (int i = 0; i < 10000; i++) {
+    float f = ccrandom512_f32next(&r512);
+    ASSERT(f >= 0.0f);
+    ASSERT(f < 1.0f);
+  }
 }
 
 /* ── f64next returns values in [0, 1) ─────────────────────────────────── */
@@ -145,6 +181,14 @@ TEST(f64_in_range) {
     ASSERT(d >= 0.0);
     ASSERT(d < 1.0);
   }
+
+  ccrandom512_t r512;
+  ccrandom512_init(&r512, 77ULL);
+  for (int i = 0; i < 10000; i++) {
+    double d = ccrandom512_f64next(&r512);
+    ASSERT(d >= 0.0);
+    ASSERT(d < 1.0);
+  }
 }
 
 /* ── f64next mean ≈ 0.5 ───────────────────────────────────────────────── */
@@ -159,6 +203,14 @@ TEST(f64_mean) {
   }
   double mean = sum / n;
   ASSERT(double_eq(mean, 0.5, 0.02));
+
+  ccrandom512_t r512;
+  ccrandom512_init(&r512, 42ULL);
+  double sum512 = 0.0;
+  for (int i = 0; i < n; i++) {
+    sum512 += ccrandom512_f64next(&r512);
+  }
+  ASSERT(double_eq(sum512 / n, 0.5, 0.02));
 }
 
 /* ── f32next mean ≈ 0.5 ───────────────────────────────────────────────── */
@@ -195,11 +247,20 @@ TEST(u64_distribution) {
 TEST(engines_differ) {
   ccrandom128_t r128;
   ccrandom256_t r256;
+  ccrandom512_t r512;
   ccrandom128_init(&r128, 42ULL);
   ccrandom256_init(&r256, 42ULL);
+  ccrandom512_init(&r512, 42ULL);
   int diff = 0;
   for (int i = 0; i < 100; i++) {
     if (ccrandom128_next(&r128) != ccrandom256_next(&r256)) { diff = 1; break; }
+  }
+  ASSERT(diff == 1);
+
+  ccrandom128_init(&r128, 42ULL);
+  diff = 0;
+  for (int i = 0; i < 100; i++) {
+    if (ccrandom128_next(&r128) != ccrandom512_next(&r512)) { diff = 1; break; }
   }
   ASSERT(diff == 1);
 }
@@ -249,6 +310,16 @@ TEST(many_calls_256) {
   ASSERT(or_acc != 0);
 }
 
+TEST(many_calls_512) {
+  ccrandom512_t rng;
+  ccrandom512_init(&rng, 0ULL);
+  uint64_t or_acc = 0;
+  for (int i = 0; i < 100000; i++) {
+    or_acc |= ccrandom512_next(&rng);
+  }
+  ASSERT(or_acc != 0);
+}
+
 /* ── f32next never equals 1.0 ─────────────────────────────────────────── */
 
 TEST(f32_no_one) {
@@ -271,22 +342,36 @@ TEST(f64_no_one) {
   }
 }
 
-/* ── seed=0 produces specific output (snapshot for regression) ────────── */
+/* ── reference vectors: seed=0, cross-checked against Vigna's reference
+**    implementation (SplitMix64 seeding + engine transition) ──────────── */
 
-TEST(snapshot_zero_seed) {
+TEST(snapshot_vectors) {
+  static const uint64_t expected128[5] = {
+    UINT64_C(0xDEC90D521E93E35D), UINT64_C(0x6D33AC6F18895E08),
+    UINT64_C(0xAB21904EEC6FA48A), UINT64_C(0x87AFDBC188423FBE),
+    UINT64_C(0x64C1FC972D0BE37F)
+  };
+  static const uint64_t expected256[5] = {
+    UINT64_C(0x99EC5F36CB75F2B4), UINT64_C(0xBF6E1F784956452A),
+    UINT64_C(0x1A5F849D4933E6E0), UINT64_C(0x6AA594F1262D2D2C),
+    UINT64_C(0xBBA5AD4A1F842E59)
+  };
+  static const uint64_t expected512[5] = {
+    UINT64_C(0x99EC5F36CB75F2B4), UINT64_C(0xBF6E1F784956452A),
+    UINT64_C(0x3832E5E4541959A2), UINT64_C(0x25715BAFDF7A6B43),
+    UINT64_C(0x8B67FC19F1C8E17F)
+  };
   ccrandom128_t r128;
+  ccrandom256_t r256;
+  ccrandom512_t r512;
   ccrandom128_init(&r128, 0ULL);
-  /* capture first 5 values — update these if the engine changes */
-  uint64_t v1 = ccrandom128_next(&r128);
-  uint64_t v2 = ccrandom128_next(&r128);
-  uint64_t v3 = ccrandom128_next(&r128);
-  uint64_t v4 = ccrandom128_next(&r128);
-  uint64_t v5 = ccrandom128_next(&r128);
-  /* just verify they're distinct and non-zero */
-  ASSERT(v1 != 0); ASSERT(v2 != 0); ASSERT(v3 != 0);
-  ASSERT(v4 != 0); ASSERT(v5 != 0);
-  ASSERT(v1 != v2); ASSERT(v2 != v3);
-  ASSERT(v3 != v4); ASSERT(v4 != v5);
+  ccrandom256_init(&r256, 0ULL);
+  ccrandom512_init(&r512, 0ULL);
+  for (int i = 0; i < 5; i++) {
+    ASSERT(ccrandom128_next(&r128) == expected128[i]);
+    ASSERT(ccrandom256_next(&r256) == expected256[i]);
+    ASSERT(ccrandom512_next(&r512) == expected512[i]);
+  }
 }
 
 /* ── f32next / f64next do not corrupt the generator's integer sequence ── */
@@ -317,8 +402,10 @@ int main(void) {
   printf("ccrandom tests:\n");
   RUN(init_next_128);
   RUN(init_next_256);
+  RUN(init_next_512);
   RUN(deterministic_128);
   RUN(deterministic_256);
+  RUN(deterministic_512);
   RUN(zero_seed_valid);
   RUN(different_seeds);
   RUN(f32_in_range);
@@ -331,9 +418,10 @@ int main(void) {
   RUN(f64_deterministic);
   RUN(many_calls_128);
   RUN(many_calls_256);
+  RUN(many_calls_512);
   RUN(f32_no_one);
   RUN(f64_no_one);
-  RUN(snapshot_zero_seed);
+  RUN(snapshot_vectors);
   RUN(interleaved_output);
   printf("\n  %d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;

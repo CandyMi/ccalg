@@ -14,7 +14,7 @@ ccrandom 提供三个独立引擎，供用户按场景在**吞吐优先**与**�
 
 | 引擎 | 算法 | 状态 | 周期 | 通过测试 |
 | --- | --- | --- | --- | --- |
-| `ccrandom128` | Xoroshiro128++ [1] | 2×uint64_t | 2¹²⁸−1 | BigCrush + PractRand ≥ 32 TiB |
+| `ccrandom128` | Xoroshiro128** [1] | 2×uint64_t | 2¹²⁸−1 | BigCrush + PractRand ≥ 32 TiB |
 | `ccrandom256` | Xoshiro256** [1] | 4×uint64_t | 2²⁵⁶−1 | BigCrush + PractRand ≥ 32 TiB |
 | `ccrandom512` | Xoshiro512** [1] | 8×uint64_t | 2⁵¹²−1 | BigCrush + PractRand ≥ 32 TiB |
 
@@ -39,19 +39,19 @@ flowchart LR
     style Scramble fill:#fff3e0,stroke:#e65100
 ```
 
-### 1.2 Xoroshiro128++ (ccrandom128)
+### 1.2 Xoroshiro128** (ccrandom128)
 
 ```
 状态: (s0, s1)
-输出: rotl(s0 + s1, 17) + s0
+输出: rotl(s0 × 5, 7) × 9
 更新: s1 ^= s0
-      s0 = rotl(s0, 49) ^ s1 ^ (s1 << 21)
-      s1 = rotl(s1, 28)
+      s0 = rotl(s0, 24) ^ s1 ^ (s1 << 16)
+      s1 = rotl(s1, 37)
 ```
 
 - **状态 16 字节**，寄存器友好，适合 SIMD 自动向量化
-- `++` 加扰器：加法 → 旋转 → 加法，在穷尽测试中比 `+` 变体更难被线性相关性分析逆转
-- 实测吞吐约为 `ccrandom256` 的 1.3–1.5×（因状态更小，每步 CPU 指令更少）
+- 与 `ccrandom256` / `ccrandom512` 相同的 `**` 加扰器：乘法 → 旋转 → 乘法，整族统一为同一套输出混淆
+- 状态最小（16 字节）；实测吞吐与 `ccrandom256` 接近，适合资源受限、状态敏感的场景
 
 ### 1.3 Xoshiro256** (ccrandom256)
 
@@ -143,10 +143,10 @@ flowchart LR
 
 | 操作 | ccrandom128 | ccrandom256 | ccrandom512 | libc `rand()` | PCG (最小) |
 | --- | --- | --- | --- | --- | --- |
-| 每次调用指令数 (x86-64) | ~15 µop | ~22 µop | ~35 µop | ~35 µop (含锁) | ~18 µop |
-| 吞吐 (亿次/秒) | ≈ 4–6 | ≈ 3–4 | ≈ 2–3 | < 0.5 | ≈ 3–4 |
+| 每次调用指令数 (x86-64) | ~17 µop | ~22 µop | ~35 µop | ~35 µop (含锁) | ~18 µop |
+| 吞吐 (亿次/秒) | ≈ 3–4.5 | ≈ 3–4.5 | ≈ 2–3 | < 0.5 | ≈ 3–4 |
 
-> 数字基于 GCC 12 -O2 在 Ice Lake @ 3.0 GHz 实测。libc `rand()` 含内部锁和全局状态竞争。PCG 为 pcg32_fast。
+> 数字为 x86-64 上的参考量级（GCC/Clang -O2），实际取决于 CPU；`**` 加扰下 `ccrandom128` 与 `ccrandom256` 吞吐接近。libc `rand()` 含内部锁和全局状态竞争。PCG 为 pcg32_fast。
 
 速度来自：
 - **纯整数运算**：仅使用 XOR、ADDSHIFT、ROTATE、MULTIPLY——无除法、无条件分支、无内存间接寻址
@@ -288,7 +288,7 @@ ccrandom128_next(&rng);     // ✅ 正确
 
 ### 3.4 无 jump-ahead
 
-Xoroshiro128++ 和 Xoshiro256** 不支持**快速跳跃**（jump-ahead / leap-ahead）[1]。要获得 `N` 个独立流，建议：
+Xoroshiro128**、Xoshiro256** 与 Xoshiro512** 均不支持**快速跳跃**（jump-ahead / leap-ahead）[1]。要获得 `N` 个独立流，建议：
 
 1. 用单个 master 生成器产生 `N` 个不同的 seed
 2. 每个 seed 构造一个独立实例
@@ -514,7 +514,7 @@ static void test_sequence(void) {
 
 ccrandom 遵循 ccalg 项目的一贯哲学——**头文件仅零开销**：no allocation、no function-pointer-necessary、no platform divergence。
 
-选择 Xoroshiro128++ 和 Xoshiro256** 这对经过学术界广泛验证的算法，在**速度**、**统计质量**、**代码简洁性**三个维度上同时达到了工业级标准。
+选择 Xoroshiro128**、Xoshiro256** 与 Xoshiro512** 这组经过学术界广泛验证的算法，在**速度**、**统计质量**、**代码简洁性**三个维度上同时达到了工业级标准。
 
 ### 5.2 关于技术优势
 
@@ -538,7 +538,7 @@ ccrandom 遵循 ccalg 项目的一贯哲学——**头文件仅零开销**：no 
 
 ### 5.4 最终建议
 
-- **默认首选 `ccrandom128`** — 实测已通过 BigCrush，吞吐在所有引擎中最快，绝大多数模拟/游戏/测试场景完全够用
+- **默认首选 `ccrandom128`** — 实测已通过 BigCrush，状态最小（16B），吞吐与 256 引擎接近，绝大多数模拟/游戏/测试场景完全够用
 - **需要更高统计质量时升级到 `ccrandom256`** — 如果你正在做学术级别的随机性分析、物理系的超大规模蒙特卡洛，256-bit 引擎提供了更大的安全边际
 - **极限场景选用 `ccrandom512`** — 512-bit 状态、2⁵¹²−1 周期，适合对随机性要求最苛刻的超大规模模拟
 - **绝不用 ccrandom 做任何安全相关的事情** — 攻击者一旦收集到若干个输出，推导剩余状态是已知可行的攻击路径[2]
@@ -547,11 +547,11 @@ ccrandom 遵循 ccalg 项目的一贯哲学——**头文件仅零开销**：no 
 
 ## 6. cctreap 为何选择 xorshift64
 
-cctreap 内部使用 `_tp_xorshift64` 作为默认 `priority` 生成器。乍看之下，这似乎与 `ccrandom` 主库的 xoroshiro128++ / xoshiro256** 存在"质量差距"——但这是**场景驱动的故意选择**，而非偷工减料。
+cctreap 内部使用 `_tp_xorshift64` 作为默认 `priority` 生成器。乍看之下，这似乎与 `ccrandom` 主库的 xoroshiro128** / xoshiro256** / xoshiro512** 存在"质量差距"——但这是**场景驱动的故意选择**，而非偷工减料。
 
 ### 6.1 几个关键事实
 
-| 视角 | xorshift64 (cctreap 内部) | xoroshiro128++ (ccrandom128) |
+| 视角 | xorshift64 (cctreap 内部) | xoroshiro128** (ccrandom128) |
 | --- | --- | --- |
 | **状态大小** | 1×uint64_t（4 字节额外开销嵌入 cctreap_t）| 2×uint64_t + 初始化代码依赖 |
 | **每次 insert 调用次数** | 1 次 | 1 次 |
@@ -579,7 +579,7 @@ CCTREAP_INLINE uint64_t _tp_xorshift64(uint64_t *state) {
 }
 ```
 
-如果改用 xoroshiro128++ 则需要 `#include "ccrandom.h"`，引入额外的类型定义、API 符号、以及约 60 行代码——这对只想用 treap 的用户毫无意义。
+如果改用 xoroshiro128** 则需要 `#include "ccrandom.h"`，引入额外的类型定义、API 符号、以及约 60 行代码——这对只想用 treap 的用户毫无意义。
 
 **③ 状态开销最小化**
 
@@ -615,7 +615,7 @@ m->state = (uint64_t)(uintptr_t)m;
 
 ## 参考文献
 
-1. **Blackman & Vigna**, "Scrambled Linear Pseudorandom Number Generators", *ACM Trans. Math. Softw.* 47(4), 2021. [arXiv:1805.01407](https://arxiv.org/abs/1805.01407) — Xoroshiro128++ 和 Xoshiro256** 的原始论文
+1. **Blackman & Vigna**, "Scrambled Linear Pseudorandom Number Generators", *ACM Trans. Math. Softw.* 47(4), 2021. [arXiv:1805.01407](https://arxiv.org/abs/1805.01407) — Xoroshiro128**、Xoshiro256** 与 Xoshiro512** 的原始论文
 2. **Vigna**, "An experimental exploration of Marsaglia's xorshift generators, scrambled", 2016. [vigna.di.unimi.it/xorshift](https://vigna.di.unimi.it/xorshift/) — 状态重建攻击的讨论
 3. **Steele & Vigna**, "Computationally easy, spectrally good multipliers for congruential PRNGs", 2021. [arXiv:2001.05304](https://arxiv.org/abs/2001.05304) — SplitMix64 乘法常数的来源
 4. **Java 8 `SplittableRandom`** — SplitMix64 的原始实现上下文

@@ -30,7 +30,7 @@
 | [ccflatmap.h](include/ccflatmap.h) | `ccflatmap_t` / `ccflatmap_node_t` | Sorted-array map (value-based) |
 | [cctreap.h](include/cctreap.h) | `cctreap_t` / `cctreap_node_t` | Intrusive treap (BST + max-heap, order statistics) |
 | [ccunicode.h](include/ccunicode.h) | — | UTF-8 ↔ UCS-4 codec + character/string predicates |
-| [ccrandom.h](include/ccrandom.h) | `ccrandom128_t` / `ccrandom256_t` / `ccrandom512_t` | Non-cryptographic PRNG (Xoroshiro128++ / Xoshiro256** / Xoshiro512**) |
+| [ccrandom.h](include/ccrandom.h) | `ccrandom128_t` / `ccrandom256_t` / `ccrandom512_t` | Non-cryptographic PRNG (Xoroshiro128** / Xoshiro256** / Xoshiro512**) |
 | [ccshuffle.h](include/ccshuffle.h) | — | Fisher-Yates (Knuth) shuffle for contiguous arrays |
 | [ccbits.h](include/ccbits.h) | — | Bit manipulation (popcount, clz, ctz, rotl/rotr, bswap, bitrev, bit_width, parity, mask_low, sign_ext) |
 
@@ -228,7 +228,7 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
   invalid), `is_all_space`, `seq_len` (first-byte sequence length).
 
 ### ccrandom — PRNG
-- 3 engines: 128 (Xoroshiro128++), 256 (Xoshiro256**), 512 (Xoshiro512**).
+- 3 engines: 128 (Xoroshiro128**), 256 (Xoshiro256**), 512 (Xoshiro512**).
 - All pass BigCrush + PractRand ≥32 TiB.  Seed via SplitMix64.
 - Not crypto, not thread-safe.
 
@@ -264,7 +264,7 @@ cmake --build build --target bench    # build + benchmark
 | `test_ccvector.c` | Dynamic array |
 | `test_ccflatmap.c` | Sorted-array map |
 | `test_cctreap.c` | Treap |
-| `test_ccrandom.c` | PRNG (Xoroshiro128++ / Xoshiro256** / Xoshiro512**) |
+| `test_ccrandom.c` | PRNG (Xoroshiro128** / Xoshiro256** / Xoshiro512**) |
 | `test_ccshuffle.c` | Fisher-Yates shuffle |
 | `test_ccunicode.c` | UTF-8 ↔ UCS-4 codec + char/string predicates |
 | `test_ccunicode_verify.c` | UTF-8 edge-case verification |

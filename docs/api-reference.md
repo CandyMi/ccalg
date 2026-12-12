@@ -915,7 +915,7 @@ int ccunicode_seq_len(uint8_t first);
 
 | 引擎 | 算法 | 状态 | 周期 | 特点 |
 | --- | --- | --- | --- | --- |
-| `ccrandom128` | Xoroshiro128++ | 2×u64 | 2¹²⁸−1 | 最快，适合吞吐敏感场景 |
+| `ccrandom128` | Xoroshiro128** | 2×u64 | 2¹²⁸−1 | 状态最小，适合资源受限场景 |
 | `ccrandom256` | Xoshiro256** | 4×u64 | 2²⁵⁶−1 | 统计质量更高 |
 | `ccrandom512` | Xoshiro512** | 8×u64 | 2⁵¹²−1 | 最高统计质量，适合大规模模拟 |
 

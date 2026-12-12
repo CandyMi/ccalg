@@ -10,7 +10,8 @@
 **
 ** Three engines, tuned for different trade-offs:
 **
-**   ccrandom128   Xoroshiro128++  2×u64 state,  2^128−1 period,  fastest.
+**   ccrandom128   Xoroshiro128**  2×u64 state,  2^128−1 period,  smallest
+**                                 state,  throughput on par with ccrandom256.
 **   ccrandom256   Xoshiro256**    4×u64 state,  2^256−1 period,  higher
 **                                 statistical quality at a small throughput
 **                                 cost.
@@ -245,7 +246,7 @@ ccrandom512_init(ccrandom512_t *state, uint64_t seed) CCRANDOM_NOEXCEPT {
 
 /* ── 64-bit integer output ─────────────────────────────────────────────── */
 
-/** @brief Draw the next 64-bit integer from a ccrandom128 (Xoroshiro128++).
+/** @brief Draw the next 64-bit integer from a ccrandom128 (Xoroshiro128**).
  *
  *  Advances the internal state by one step.  Not jump-ahead capable —
  *  use separate instances for independent streams.
@@ -255,16 +256,15 @@ ccrandom512_init(ccrandom512_t *state, uint64_t seed) CCRANDOM_NOEXCEPT {
  *  @return A uniformly-distributed value in [0, 2^64−1]. */
 CCRANDOM_INLINE uint64_t
 ccrandom128_next(ccrandom128_t *state) CCRANDOM_NOEXCEPT {
-  /* Xoroshiro128++  —  the "++" scrambler provides a small decorrelation
-  ** improvement over the plain "+" variant (fails only linearity tests
-  ** reversed from the output, which no realistic workload triggers). */
+  /* Xoroshiro128**  —  the same "**" scrambler (multiply-rotate-multiply)
+  ** used by ccrandom256 / ccrandom512, applied to a 2-word ring. */
   const uint64_t s0 = state->seed[0];
         uint64_t s1 = state->seed[1];
-  const uint64_t result = ccr_rotl(s0 + s1, 17) + s0;
+  const uint64_t result = ccr_rotl(s0 * 5, 7) * 9;
 
   s1 ^= s0;
-  state->seed[0] = ccr_rotl(s0, 49) ^ s1 ^ (s1 << 21);
-  state->seed[1] = ccr_rotl(s1, 28);
+  state->seed[0] = ccr_rotl(s0, 24) ^ s1 ^ (s1 << 16);
+  state->seed[1] = ccr_rotl(s1, 37);
 
   return result;
 }

@@ -181,7 +181,7 @@ add_custom_target(bench
   COMMAND ${CMAKE_COMMAND} -E echo "=== ccflatmap vs std::map ==="
   COMMAND $<TARGET_FILE:bench_ccflatmap>
   COMMAND ${CMAKE_COMMAND} -E echo ""
-  COMMAND ${CMAKE_COMMAND} -E echo "=== ccrandom128 / ccrandom256 vs std::mt19937 ==="
+  COMMAND ${CMAKE_COMMAND} -E echo "=== ccrandom128 / ccrandom256 / ccrandom512 vs std::mt19937 ==="
   COMMAND $<TARGET_FILE:bench_ccrandom>
   COMMAND ${CMAKE_COMMAND} -E echo ""
   COMMAND ${CMAKE_COMMAND} -E echo "=== ccunicode encode/decode throughput ==="

@@ -100,6 +100,11 @@ extern "C" {
 **  popcount  (population count / Hamming weight)
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Count the number of set bits in an 8-bit value.
+ * @param x  Input value.
+ * @return Population count (number of 1-bits).
+ */
 #ifndef ccbits_popcount8
   #if defined(__GNUC__) || defined(__clang__)
     /* __builtin_popcount on promoted unsigned int; upper bits are zero
@@ -121,6 +126,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Count the number of set bits in a 16-bit value.
+ * @param x  Input value.
+ * @return Population count (number of 1-bits).
+ */
 #ifndef ccbits_popcount16
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_popcount16(x) ((int)__builtin_popcount((unsigned int)(x)))
@@ -141,6 +151,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Count the number of set bits in a 32-bit value.
+ * @param x  Input value.
+ * @return Population count (number of 1-bits).
+ */
 #ifndef ccbits_popcount32
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_popcount32(x) ((int)__builtin_popcount(x))
@@ -163,6 +178,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Count the number of set bits in a 64-bit value.
+ * @param x  Input value.
+ * @return Population count (number of 1-bits).
+ */
 #ifndef ccbits_popcount64
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_popcount64(x) ((int)__builtin_popcountll(x))
@@ -200,6 +220,11 @@ extern "C" {
 **  bit-width (16/32/64) — safe by construction, no UB on any platform.
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Count leading zero bits in a 16-bit value.
+ * @param x  Input value.
+ * @return Number of leading zero bits; 16 when x == 0.
+ */
 #ifndef ccbits_clz16
   #if defined(__GNUC__) || defined(__clang__)
     /* __builtin_clz on promoted unsigned int; zero guard via ternary */
@@ -226,6 +251,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Count leading zero bits in a 32-bit value.
+ * @param x  Input value.
+ * @return Number of leading zero bits; 32 when x == 0.
+ */
 #ifndef ccbits_clz32
   #if defined(__GNUC__) || defined(__clang__)
     /* Ternary guards against __builtin_clz(0) which is UB in GCC/Clang */
@@ -252,6 +282,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Count leading zero bits in a 64-bit value.
+ * @param x  Input value.
+ * @return Number of leading zero bits; 64 when x == 0.
+ */
 #ifndef ccbits_clz64
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_clz64(x) ((int)((x) ? (unsigned)__builtin_clzll(x) : 64U))
@@ -298,6 +333,11 @@ extern "C" {
 **  bit-width (16/32/64) — safe by construction, no UB on any platform.
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Count trailing zero bits in a 16-bit value.
+ * @param x  Input value.
+ * @return Number of trailing zero bits; 16 when x == 0.
+ */
 #ifndef ccbits_ctz16
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_ctz16(x) ((int)((x) ? (unsigned)__builtin_ctz((unsigned int)(x)) : 16U))
@@ -323,6 +363,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Count trailing zero bits in a 32-bit value.
+ * @param x  Input value.
+ * @return Number of trailing zero bits; 32 when x == 0.
+ */
 #ifndef ccbits_ctz32
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_ctz32(x) ((int)((x) ? (unsigned)__builtin_ctz(x) : 32U))
@@ -347,6 +392,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Count trailing zero bits in a 64-bit value.
+ * @param x  Input value.
+ * @return Number of trailing zero bits; 64 when x == 0.
+ */
 #ifndef ccbits_ctz64
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_ctz64(x) ((int)((x) ? (unsigned)__builtin_ctzll(x) : 64U))
@@ -394,6 +444,12 @@ extern "C" {
 **  a large k.  All compilers recognize the idiom and emit a single rol/ror.
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Rotate a 32-bit value left by k bits.
+ * @param x  Input value.
+ * @param k  Rotation amount in bits (taken modulo 32).
+ * @return Rotated value.
+ */
 #ifndef ccbits_rotl32
   /* Clang provides __builtin_rotateleft32 as a recognized builtin that
    * compiles to a single rotate instruction at any optimisation level.
@@ -418,6 +474,12 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Rotate a 32-bit value right by k bits.
+ * @param x  Input value.
+ * @param k  Rotation amount in bits (taken modulo 32).
+ * @return Rotated value.
+ */
 #ifndef ccbits_rotr32
   #if defined(__clang__) && defined(__has_builtin)
     #if __has_builtin(__builtin_rotateright32)
@@ -437,6 +499,12 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Rotate a 64-bit value left by k bits.
+ * @param x  Input value.
+ * @param k  Rotation amount in bits (taken modulo 64).
+ * @return Rotated value.
+ */
 #ifndef ccbits_rotl64
   #if defined(__clang__) && defined(__has_builtin)
     #if __has_builtin(__builtin_rotateleft64)
@@ -456,6 +524,12 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Rotate a 64-bit value right by k bits.
+ * @param x  Input value.
+ * @param k  Rotation amount in bits (taken modulo 64).
+ * @return Rotated value.
+ */
 #ifndef ccbits_rotr64
   #if defined(__clang__) && defined(__has_builtin)
     #if __has_builtin(__builtin_rotateright64)
@@ -481,6 +555,11 @@ extern "C" {
 **  and big-endian platforms.
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Reverse the byte order of a 16-bit value.
+ * @param x  Input value.
+ * @return Byte-swapped value.
+ */
 #ifndef ccbits_bswap16
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_bswap16(x) ((uint16_t)__builtin_bswap16(x))
@@ -494,6 +573,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Reverse the byte order of a 32-bit value.
+ * @param x  Input value.
+ * @return Byte-swapped value.
+ */
 #ifndef ccbits_bswap32
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_bswap32(x) __builtin_bswap32(x)
@@ -509,6 +593,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Reverse the byte order of a 64-bit value.
+ * @param x  Input value.
+ * @return Byte-swapped value.
+ */
 #ifndef ccbits_bswap64
   #if defined(__GNUC__) || defined(__clang__)
     #define ccbits_bswap64(x) __builtin_bswap64(x)
@@ -532,6 +621,11 @@ extern "C" {
 **  and unknown compilers use a branch-free binary delta-swap approach.
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Reverse the bit order of an 8-bit value.
+ * @param x  Input value.
+ * @return Bit-reversed value.
+ */
 #ifndef ccbits_bitrev8
   #if defined(__clang__)
     #define ccbits_bitrev8(x)  __builtin_bitreverse8(x)
@@ -567,6 +661,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Reverse the bit order of a 32-bit value.
+ * @param x  Input value.
+ * @return Bit-reversed value.
+ */
 #ifndef ccbits_bitrev32
   #if defined(__clang__)
     #define ccbits_bitrev32(x) __builtin_bitreverse32(x)
@@ -603,6 +702,11 @@ extern "C" {
   #endif
 #endif
 
+/**
+ * @brief Reverse the bit order of a 64-bit value.
+ * @param x  Input value.
+ * @return Bit-reversed value.
+ */
 #ifndef ccbits_bitrev64
   #if defined(__clang__)
     #define ccbits_bitrev64(x) __builtin_bitreverse64(x)
@@ -650,6 +754,11 @@ extern "C" {
 **  ispow2:   simple macro — x!=0 && (x & x-1)==0
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Round up to the next power of two (32-bit).
+ * @param x  Input value.
+ * @return Smallest power of two >= x; 0 for x == 0.
+ */
 #ifndef ccbits_ceilpow2_32
   CCBITS_INLINE uint32_t ccbits_ceilpow2_32_impl(uint32_t x) CCBITS_NOEXCEPT {
     x--;
@@ -663,6 +772,11 @@ extern "C" {
   #define ccbits_ceilpow2_32(x) ccbits_ceilpow2_32_impl(x)
 #endif
 
+/**
+ * @brief Round up to the next power of two (64-bit).
+ * @param x  Input value.
+ * @return Smallest power of two >= x; 0 for x == 0.
+ */
 #ifndef ccbits_ceilpow2_64
   CCBITS_INLINE uint64_t ccbits_ceilpow2_64_impl(uint64_t x) CCBITS_NOEXCEPT {
     x--;
@@ -677,8 +791,17 @@ extern "C" {
   #define ccbits_ceilpow2_64(x) ccbits_ceilpow2_64_impl(x)
 #endif
 
-/* ispow2 — simple macros; not overridable since they're already minimal */
+/**
+ * @brief Test whether x is a power of two (32-bit).
+ * @param x  Value to test.
+ * @return 1 if x is a power of two, 0 otherwise.
+ */
 #define ccbits_ispow2_32(x)  (((x) > 0U) & (((x) & ((x) - 1U)) == 0))
+/**
+ * @brief Test whether x is a power of two (64-bit).
+ * @param x  Value to test.
+ * @return 1 if x is a power of two, 0 otherwise.
+ */
 #define ccbits_ispow2_64(x)  (((x) > 0ULL) & (((x) & ((x) - 1ULL)) == 0ULL))
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -687,6 +810,11 @@ extern "C" {
 **    Composes with clz — no separate compiler intrinsic needed.
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Minimum bit width needed to represent an 8-bit value.
+ * @param x  Input value.
+ * @return Number of significant bits (0 when x == 0).
+ */
 #ifndef ccbits_bit_width8
   /* uint8_t → promoted to uint32_t → clz32 counts all 32 bits;
   ** 32 - clz32 already gives the 8-bit bit_width because the upper
@@ -694,10 +822,20 @@ extern "C" {
   #define ccbits_bit_width8(x)  ((int)((x) ? (int)(32U - (unsigned)ccbits_clz32((uint8_t)(x))) : 0))
 #endif
 
+/**
+ * @brief Minimum bit width needed to represent a 16-bit value.
+ * @param x  Input value.
+ * @return Number of significant bits (0 when x == 0).
+ */
 #ifndef ccbits_bit_width16
   #define ccbits_bit_width16(x) ((int)((x) ? (int)(32U - (unsigned)ccbits_clz32((uint16_t)(x))) : 0))
 #endif
 
+/**
+ * @brief Minimum bit width needed to represent a 32-bit value.
+ * @param x  Input value.
+ * @return Number of significant bits (0 when x == 0).
+ */
 #ifndef ccbits_bit_width32
   CCBITS_INLINE int ccbits_bit_width32_impl(uint32_t x) CCBITS_NOEXCEPT {
     if (!x) return 0;
@@ -706,6 +844,11 @@ extern "C" {
   #define ccbits_bit_width32(x) ccbits_bit_width32_impl(x)
 #endif
 
+/**
+ * @brief Minimum bit width needed to represent a 64-bit value.
+ * @param x  Input value.
+ * @return Number of significant bits (0 when x == 0).
+ */
 #ifndef ccbits_bit_width64
   CCBITS_INLINE int ccbits_bit_width64_impl(uint64_t x) CCBITS_NOEXCEPT {
     if (!x) return 0;
@@ -720,6 +863,11 @@ extern "C" {
 **    n ≥ width returns all-ones (clamped, no UB from shift).
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Build a mask with the low n bits set (32-bit).
+ * @param n  Number of low bits to set; clamped to 32.
+ * @return Mask with bits 0..n-1 set (all-ones when n >= 32).
+ */
 #ifndef ccbits_mask_low32
   CCBITS_INLINE uint32_t ccbits_mask_low32_impl(unsigned int n) CCBITS_NOEXCEPT {
     return (n >= 32) ? UINT32_MAX : ((1U << n) - 1U);
@@ -727,6 +875,11 @@ extern "C" {
   #define ccbits_mask_low32(n) ccbits_mask_low32_impl(n)
 #endif
 
+/**
+ * @brief Build a mask with the low n bits set (64-bit).
+ * @param n  Number of low bits to set; clamped to 64.
+ * @return Mask with bits 0..n-1 set (all-ones when n >= 64).
+ */
 #ifndef ccbits_mask_low64
   CCBITS_INLINE uint64_t ccbits_mask_low64_impl(unsigned int n) CCBITS_NOEXCEPT {
     return (n >= 64) ? UINT64_MAX : ((1ULL << n) - 1ULL);
@@ -740,18 +893,38 @@ extern "C" {
 **    Composes with popcount — same POPCNT instruction on x86/ARM.
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Compute the parity of the set bits in an 8-bit value.
+ * @param x  Input value.
+ * @return 1 if the population count is odd, 0 if even.
+ */
 #ifndef ccbits_parity8
   #define ccbits_parity8(x)  (ccbits_popcount8(x) & 1)
 #endif
 
+/**
+ * @brief Compute the parity of the set bits in a 16-bit value.
+ * @param x  Input value.
+ * @return 1 if the population count is odd, 0 if even.
+ */
 #ifndef ccbits_parity16
   #define ccbits_parity16(x) (ccbits_popcount16(x) & 1)
 #endif
 
+/**
+ * @brief Compute the parity of the set bits in a 32-bit value.
+ * @param x  Input value.
+ * @return 1 if the population count is odd, 0 if even.
+ */
 #ifndef ccbits_parity32
   #define ccbits_parity32(x) (ccbits_popcount32(x) & 1)
 #endif
 
+/**
+ * @brief Compute the parity of the set bits in a 64-bit value.
+ * @param x  Input value.
+ * @return 1 if the population count is odd, 0 if even.
+ */
 #ifndef ccbits_parity64
   #define ccbits_parity64(x) (ccbits_popcount64(x) & 1)
 #endif
@@ -762,6 +935,12 @@ extern "C" {
 **    Branchless XOR-sub trick.  n=0 or n≥width → return x as-is.
 ** ═══════════════════════════════════════════════════════════════════════════ */
 
+/**
+ * @brief Sign-extend the low n bits of a 32-bit value to a signed 32-bit value.
+ * @param x  Input value.
+ * @param n  Source field width in bits (0 or >= 32 returns x unchanged).
+ * @return Sign-extended value.
+ */
 #ifndef ccbits_sign_ext32
   CCBITS_INLINE int32_t ccbits_sign_ext32_impl(uint32_t x, unsigned int n) CCBITS_NOEXCEPT {
     if (!n || n >= 32) return (int32_t)x;
@@ -771,6 +950,12 @@ extern "C" {
   #define ccbits_sign_ext32(x, n) ccbits_sign_ext32_impl((x), (n))
 #endif
 
+/**
+ * @brief Sign-extend the low n bits of a 64-bit value to a signed 64-bit value.
+ * @param x  Input value.
+ * @param n  Source field width in bits (0 or >= 64 returns x unchanged).
+ * @return Sign-extended value.
+ */
 #ifndef ccbits_sign_ext64
   CCBITS_INLINE int64_t ccbits_sign_ext64_impl(uint64_t x, unsigned int n) CCBITS_NOEXCEPT {
     if (!n || n >= 64) return (int64_t)x;

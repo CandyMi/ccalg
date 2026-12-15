@@ -316,6 +316,12 @@ CCSKIPLIST_INLINE ccskiplist_node_t *_ccskiplist_bound(ccskiplist_t *m,
 
 /* ── lifecycle ────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Initialize an empty skip list with an explicit RNG seed.
+ * @param m     Skip list to initialize (NULL is a no-op).
+ * @param cmp   Key comparison callback; ignored if CCSKIPLIST_COMPARE is defined.
+ * @param seed  Seed for the internal random level generator.
+ */
 CCSKIPLIST_INLINE void ccskiplist_init_seed(ccskiplist_t *m, ccskiplist_cmp_t cmp,
     uint64_t seed) CCSKIPLIST_NOEXCEPT {
   int i;
@@ -335,10 +341,19 @@ CCSKIPLIST_INLINE void ccskiplist_init_seed(ccskiplist_t *m, ccskiplist_cmp_t cm
   CCSKIPLIST_RAND_INIT(m, seed);
 }
 
+/**
+ * @brief Initialize an empty skip list (RNG seeded from the container address).
+ * @param m    Skip list to initialize (NULL is a no-op).
+ * @param cmp  Key comparison callback; ignored if CCSKIPLIST_COMPARE is defined.
+ */
 CCSKIPLIST_INLINE void ccskiplist_init(ccskiplist_t *m, ccskiplist_cmp_t cmp) CCSKIPLIST_NOEXCEPT {
   ccskiplist_init_seed(m, cmp, (uint64_t)(uintptr_t)m);
 }
 
+/**
+ * @brief Remove all nodes from the skip list without freeing node memory.
+ * @param m  Skip list to clear (NULL is a no-op; caller owns node memory).
+ */
 CCSKIPLIST_INLINE void ccskiplist_clear(ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
   int i;
   if (ccskiplist_unlikely(!m)) return;
@@ -353,6 +368,14 @@ CCSKIPLIST_INLINE void ccskiplist_clear(ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
 
 /* ── insert ───────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Insert a node into the skip list.
+ * @param m     Target skip list.
+ * @param node  Node to insert; its level is generated internally.
+ * @param out   Optional output: on success receives @p node; on a duplicate
+ *              key receives the existing node; may be NULL.
+ * @return 0 on success, -1 on duplicate key or invalid argument.
+ */
 CCSKIPLIST_INLINE int ccskiplist_insert(ccskiplist_t *m, ccskiplist_node_t *node,
     ccskiplist_node_t **out) CCSKIPLIST_NOEXCEPT {
 #ifndef CCSKIPLIST_COMPARE
@@ -446,6 +469,12 @@ CCSKIPLIST_INLINE int ccskiplist_insert(ccskiplist_t *m, ccskiplist_node_t *node
 
 /* ── find ─────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Find a node whose key equals the probe.
+ * @param m      Skip list to search.
+ * @param probe  Node carrying the key to look up.
+ * @return Matching node pointer, or NULL if not found or arguments are NULL.
+ */
 CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_find(ccskiplist_t *m,
     const ccskiplist_node_t *probe) CCSKIPLIST_NOEXCEPT {
 #ifndef CCSKIPLIST_COMPARE
@@ -473,12 +502,24 @@ CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_find(ccskiplist_t *m,
 
 /* ── lower_bound / upper_bound ────────────────────────────────────────── */
 
+/**
+ * @brief Return the first node with key >= probe.
+ * @param m      Skip list to search.
+ * @param probe  Node carrying the key to compare.
+ * @return First node whose key is not less than probe, or NULL.
+ */
 CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_lower_bound(ccskiplist_t *m,
     const ccskiplist_node_t *probe) CCSKIPLIST_NOEXCEPT {
   if (ccskiplist_unlikely(!m || !probe || m->size == 0)) return NULL;
   return _ccskiplist_bound(m, probe, 0);
 }
 
+/**
+ * @brief Return the first node with key > probe.
+ * @param m      Skip list to search.
+ * @param probe  Node carrying the key to compare.
+ * @return First node whose key is strictly greater than probe, or NULL.
+ */
 CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_upper_bound(ccskiplist_t *m,
     const ccskiplist_node_t *probe) CCSKIPLIST_NOEXCEPT {
   if (ccskiplist_unlikely(!m || !probe || m->size == 0)) return NULL;
@@ -487,6 +528,13 @@ CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_upper_bound(ccskiplist_t *m,
 
 /* ── erase ────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Remove a node from the skip list.
+ * @param m  Target skip list.
+ * @param z  Node to remove; must match the node found by key, NULL is a no-op.
+ *
+ * Updates per-level links, tail[] and level; caller retains ownership of z.
+ */
 CCSKIPLIST_INLINE void ccskiplist_erase(ccskiplist_t *m, ccskiplist_node_t *z) CCSKIPLIST_NOEXCEPT {
   ccskiplist_node_t *update[CCSKIPLIST_MAX_LEVEL];
   ccskiplist_node_t *cand;
@@ -511,29 +559,69 @@ CCSKIPLIST_INLINE void ccskiplist_erase(ccskiplist_t *m, ccskiplist_node_t *z) C
 
 /* ── iteration / size / diagnostic ────────────────────────────────────── */
 
+/**
+ * @brief Return the minimum-key node.
+ * @param m  Skip list to inspect.
+ * @return Minimum node, or NULL if the list is empty or NULL.
+ */
 CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_first(ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
   return m ? m->head.forward[0] : NULL;
 }
+/**
+ * @brief Return the minimum-key node (alias of ccskiplist_first).
+ * @param m  Skip list to inspect.
+ * @return Minimum node, or NULL if the list is empty or NULL.
+ */
 CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_begin(ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
   return ccskiplist_first(m);
 }
+/**
+ * @brief Return the end sentinel.
+ * @param m  Skip list (ignored; may be NULL).
+ * @return Always NULL.
+ */
 CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_end(ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
   (void)m;
   return NULL;
 }
+/**
+ * @brief Return the maximum-key node.
+ * @param m  Skip list to inspect.
+ * @return Maximum node, or NULL if the list is empty or NULL.
+ */
 CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_last(ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
   return m ? m->tail[0] : NULL;
 }
+/**
+ * @brief Return the forward successor of a node.
+ * @param x  Node to step from.
+ * @return Next node, or NULL if x is NULL or is the last node.
+ */
 CCSKIPLIST_INLINE ccskiplist_node_t *ccskiplist_next(ccskiplist_node_t *x) CCSKIPLIST_NOEXCEPT {
   return x ? x->forward[0] : NULL;
 }
 
+/**
+ * @brief Return the number of nodes in the skip list.
+ * @param m  Skip list to inspect.
+ * @return Node count, or 0 if m is NULL.
+ */
 CCSKIPLIST_INLINE size_t ccskiplist_size(const ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
   return m ? m->size : 0;
 }
+/**
+ * @brief Test whether the skip list is empty.
+ * @param m  Skip list to inspect.
+ * @return true if the list is empty or NULL, false otherwise.
+ */
 CCSKIPLIST_INLINE bool ccskiplist_empty(const ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
   return !m || m->size == 0;
 }
+/**
+ * @brief Return the current number of levels (O(1)).
+ * @param m  Skip list to inspect.
+ * @return Highest non-empty level count, or 0 if empty or NULL.
+ */
 CCSKIPLIST_INLINE int ccskiplist_height(const ccskiplist_t *m) CCSKIPLIST_NOEXCEPT {
   return m ? (int)m->level : 0;
 }

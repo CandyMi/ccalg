@@ -87,37 +87,101 @@ CCLIST_INLINE void _cclist_unlink(cclist_t *l, cclist_node_t *n) {
 
 /* ── read-only API ────────────────────────────────────────────────────── */
 
+/**
+ * @brief Initialize an empty doubly-linked list.
+ * @param l  List to initialize (NULL is a no-op).
+ */
 CCLIST_INLINE void cclist_init(cclist_t *l) CCLIST_NOEXCEPT {
   if (!l) return;
   l->head = l->tail = NULL;
   l->size = 0;
 }
 
+/**
+ * @brief Return the number of nodes in the list.
+ * @param l  List to inspect.
+ * @return Node count, or 0 if l is NULL.
+ */
 CCLIST_INLINE size_t cclist_size(const cclist_t *l) CCLIST_NOEXCEPT { return l ? l->size : 0; }
+/**
+ * @brief Test whether the list is empty.
+ * @param l  List to inspect.
+ * @return true if the list is empty or NULL, false otherwise.
+ */
 CCLIST_INLINE bool   cclist_empty(const cclist_t *l) CCLIST_NOEXCEPT { return !l || cclist_size(l) == 0; }
 
+/**
+ * @brief Return the first node in the list.
+ * @param l  List to inspect.
+ * @return Head node, or NULL if the list is empty or NULL.
+ */
 CCLIST_INLINE cclist_node_t *cclist_begin(const cclist_t *l) CCLIST_NOEXCEPT  { return l ? l->head : NULL; }
+/**
+ * @brief Return the end sentinel.
+ * @param l  List (ignored; may be NULL).
+ * @return Always NULL.
+ */
 CCLIST_INLINE cclist_node_t *cclist_end(const cclist_t *l) CCLIST_NOEXCEPT    { (void)l; return NULL; }
+/**
+ * @brief Return the last node in the list.
+ * @param l  List to inspect.
+ * @return Tail node, or NULL if the list is empty or NULL.
+ */
 CCLIST_INLINE cclist_node_t *cclist_rbegin(const cclist_t *l) CCLIST_NOEXCEPT { return l ? l->tail : NULL; }
 
+/**
+ * @brief Return the next node in the list.
+ * @param n  Current node.
+ * @return Next node, or NULL if n is NULL or is the last node.
+ */
 CCLIST_INLINE cclist_node_t *cclist_next(const cclist_node_t *n) CCLIST_NOEXCEPT { return n ? n->next : NULL; }
+/**
+ * @brief Return the previous node in the list.
+ * @param n  Current node.
+ * @return Previous node, or NULL if n is NULL or is the first node.
+ */
 CCLIST_INLINE cclist_node_t *cclist_prev(const cclist_node_t *n) CCLIST_NOEXCEPT { return n ? n->prev : NULL; }
 
+/**
+ * @brief Return the first node in the list (alias of cclist_begin).
+ * @param l  List to inspect.
+ * @return Head node, or NULL if the list is empty or NULL.
+ */
 CCLIST_INLINE cclist_node_t *cclist_front(const cclist_t *l) CCLIST_NOEXCEPT { return cclist_begin(l); }
+/**
+ * @brief Return the last node in the list (alias of cclist_rbegin).
+ * @param l  List to inspect.
+ * @return Tail node, or NULL if the list is empty or NULL.
+ */
 CCLIST_INLINE cclist_node_t *cclist_back(const cclist_t *l) CCLIST_NOEXCEPT  { return cclist_rbegin(l); }
 
 /* ── push / pop ───────────────────────────────────────────────────────── */
 
+/**
+ * @brief Insert a node at the front of the list.
+ * @param l  Target list.
+ * @param n  Node to insert (caller owns its memory); NULL is a no-op.
+ */
 CCLIST_INLINE void cclist_push_front(cclist_t *l, cclist_node_t *n) CCLIST_NOEXCEPT {
   if (cclist_unlikely(!l || !n)) return;
   _cclist_link(l, n, NULL, l->head);
 }
 
+/**
+ * @brief Insert a node at the back of the list.
+ * @param l  Target list.
+ * @param n  Node to insert (caller owns its memory); NULL is a no-op.
+ */
 CCLIST_INLINE void cclist_push_back(cclist_t *l, cclist_node_t *n) CCLIST_NOEXCEPT {
   if (cclist_unlikely(!l || !n)) return;
   _cclist_link(l, n, l->tail, NULL);
 }
 
+/**
+ * @brief Remove and return the first node.
+ * @param l  Target list.
+ * @return Removed head node, or NULL if the list is empty or NULL.
+ */
 CCLIST_INLINE cclist_node_t *cclist_pop_front(cclist_t *l) CCLIST_NOEXCEPT {
   if (cclist_unlikely(!l || !l->head)) return NULL;
   cclist_node_t *n = l->head;
@@ -125,6 +189,11 @@ CCLIST_INLINE cclist_node_t *cclist_pop_front(cclist_t *l) CCLIST_NOEXCEPT {
   return n;
 }
 
+/**
+ * @brief Remove and return the last node.
+ * @param l  Target list.
+ * @return Removed tail node, or NULL if the list is empty or NULL.
+ */
 CCLIST_INLINE cclist_node_t *cclist_pop_back(cclist_t *l) CCLIST_NOEXCEPT {
   if (cclist_unlikely(!l || !l->tail)) return NULL;
   cclist_node_t *n = l->tail;
@@ -134,16 +203,33 @@ CCLIST_INLINE cclist_node_t *cclist_pop_back(cclist_t *l) CCLIST_NOEXCEPT {
 
 /* ── insert / remove ──────────────────────────────────────────────────── */
 
+/**
+ * @brief Insert a node before an existing node.
+ * @param l    Target list.
+ * @param pos  Existing node to insert before; NULL is a no-op.
+ * @param n    Node to insert; NULL is a no-op.
+ */
 CCLIST_INLINE void cclist_insert_before(cclist_t *l, cclist_node_t *pos, cclist_node_t *n) CCLIST_NOEXCEPT {
   if (cclist_unlikely(!l || !pos || !n)) return;
   _cclist_link(l, n, pos->prev, pos);
 }
 
+/**
+ * @brief Insert a node after an existing node.
+ * @param l    Target list.
+ * @param pos  Existing node to insert after; NULL is a no-op.
+ * @param n    Node to insert; NULL is a no-op.
+ */
 CCLIST_INLINE void cclist_insert_after(cclist_t *l, cclist_node_t *pos, cclist_node_t *n) CCLIST_NOEXCEPT {
   if (cclist_unlikely(!l || !pos || !n)) return;
   _cclist_link(l, n, pos, pos->next);
 }
 
+/**
+ * @brief Remove a node from the list without freeing its memory.
+ * @param l  Target list.
+ * @param n  Node to remove (must be a member of l); NULL is a no-op.
+ */
 CCLIST_INLINE void cclist_remove(cclist_t *l, cclist_node_t *n) CCLIST_NOEXCEPT {
   if (cclist_unlikely(!l || !n)) return;
   _cclist_unlink(l, n);
@@ -151,7 +237,11 @@ CCLIST_INLINE void cclist_remove(cclist_t *l, cclist_node_t *n) CCLIST_NOEXCEPT 
 
 /* ── splice / move ────────────────────────────────────────────────────── */
 
-/* Move all nodes from src to the end of dst. src becomes empty. */
+/**
+ * @brief Move all nodes from src to the end of dst in O(1).
+ * @param dst  Destination list.
+ * @param src  Source list; becomes empty after the operation.
+ */
 CCLIST_INLINE void cclist_splice_back(cclist_t *dst, cclist_t *src) CCLIST_NOEXCEPT {
   if (!dst || !src || cclist_empty(src)) return;
   if (cclist_empty(dst)) {
@@ -166,9 +256,13 @@ CCLIST_INLINE void cclist_splice_back(cclist_t *dst, cclist_t *src) CCLIST_NOEXC
   cclist_init(src);
 }
 
-/* Transfer all nodes from `from` to the end of `to`, then reset `from`.
-   Returns 0 on success, -1 if either list is NULL, -2 if `from` is empty,
-   -3 if `to == from` (self-move). */
+/**
+ * @brief Transfer all nodes from `from` to the end of `to`, then reset `from`.
+ * @param to    Destination list.
+ * @param from  Source list.
+ * @return 0 on success, -1 if either list is NULL, -2 if `from` is empty,
+ *         -3 if `to == from`.
+ */
 CCLIST_INLINE int cclist_move(cclist_t *to, cclist_t *from) CCLIST_NOEXCEPT {
   if (!to || !from)       return -1;
   if (to == from)         return -3;
@@ -179,12 +273,19 @@ CCLIST_INLINE int cclist_move(cclist_t *to, cclist_t *from) CCLIST_NOEXCEPT {
 
 /* ── clear ────────────────────────────────────────────────────────────── */
 
-/* Reset list to empty. Does NOT free nodes — caller owns memory. */
+/**
+ * @brief Reset the list to empty without freeing node memory.
+ * @param l  List to clear (NULL is a no-op; caller owns node memory).
+ */
 CCLIST_INLINE void cclist_clear(cclist_t *l) CCLIST_NOEXCEPT { cclist_init(l); }
 
 /* ── debug ────────────────────────────────────────────────────────────── */
 
-/* Floyd's algorithm — O(N) time, O(1) space. */
+/**
+ * @brief Detect whether the list contains a cycle (Floyd's algorithm).
+ * @param l  List to inspect.
+ * @return true if a cycle is found, false otherwise (NULL/empty is false).
+ */
 CCLIST_INLINE bool cclist_has_cycle(const cclist_t *l) CCLIST_NOEXCEPT {
   if (!l || !cclist_begin(l)) return false;
   cclist_node_t *slow = cclist_begin(l);
@@ -225,19 +326,23 @@ static const cclist_error_t cclist_errors[] = {
   {CCLIST_SIZEERROR,   "size != actual count"},
 };
 
+/**
+ * @brief Look up the descriptive error record for an error code.
+ * @param code  Error code to translate.
+ * @return Pointer to the static error record, or NULL for an invalid code.
+ */
 CCLIST_INLINE const cclist_error_t *cclist_get_error(cclist_ecode_t code) CCLIST_NOEXCEPT {
   if (code <= CCLIST_UNKNOWN || code >= CCLIST_ERRMAX) return NULL;
   return &cclist_errors[code];
 }
 
-/* Verify doubly-linked invariants. Returns 0 on success, or an
-   error code for the first violation:
-     1 — NULL l, or head/tail mismatch (one set, the other not)
-     2 — head->prev != NULL
-     3 — tail->next != NULL
-     4 — cycle detected
-     5 — prev-link mismatch (n->prev != previous node)
-     6 — size != actual count                          */
+/**
+ * @brief Verify the doubly-linked list invariants.
+ * @param l  List to verify (NULL is an error).
+ * @return CCLIST_NOERROR on success, or the first violated error code:
+ *         CCLIST_ISNULL, CCLIST_NOHEAD, CCLIST_NONEXT, CCLIST_HASCYCLE,
+ *         CCLIST_MISSPREV, or CCLIST_SIZEERROR.
+ */
 CCLIST_INLINE cclist_ecode_t cclist_verify(const cclist_t *l) CCLIST_NOEXCEPT {
   if (!l) return CCLIST_ISNULL;
   if (!l->head != !l->tail) return CCLIST_ISNULL;  /* one NULL, the other not */

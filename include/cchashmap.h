@@ -173,6 +173,15 @@ CCHASHMAP_INLINE bool _cchashmap_resize(cchashmap_t *m) {
 
 /* ── lifecycle ────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Initialize an empty hash map.
+ * @param m    Map to initialize (NULL is a no-op).
+ * @param hfn  Hash callback; ignored if CCHASHMAP_HASH is defined.
+ * @param efn  Equality callback; ignored if CCHASHMAP_EQUAL is defined.
+ *
+ * The bucket array is allocated lazily on the first insertion, and the
+ * hash seed is derived from the map's address.
+ */
 CCHASHMAP_INLINE void cchashmap_init(cchashmap_t *m, cchashmap_hash_t hfn,
                                      cchashmap_equal_t efn) CCHASHMAP_NOEXCEPT {
   if (cchashmap_unlikely(!m)) return;
@@ -188,6 +197,12 @@ CCHASHMAP_INLINE void cchashmap_init(cchashmap_t *m, cchashmap_hash_t hfn,
 #endif
 }
 
+/**
+ * @brief Free the internal bucket array.
+ * @param m  Map to destroy (NULL is a no-op).
+ *
+ * Nodes are caller-owned and are not freed.
+ */
 CCHASHMAP_INLINE void cchashmap_destroy(cchashmap_t *m) CCHASHMAP_NOEXCEPT {
   if (cchashmap_unlikely(!m)) return;
   if (m->buckets) CCHASHMAP_FREE(m->buckets);
@@ -196,6 +211,10 @@ CCHASHMAP_INLINE void cchashmap_destroy(cchashmap_t *m) CCHASHMAP_NOEXCEPT {
   m->size = 0;
 }
 
+/**
+ * @brief Remove all entries without freeing the bucket array or nodes.
+ * @param m  Map to clear (NULL is a no-op).
+ */
 CCHASHMAP_INLINE void cchashmap_clear(cchashmap_t *m) CCHASHMAP_NOEXCEPT {
   if (!m || !m->buckets) return;
   for (size_t i = 0; i < m->cap; i++)
@@ -221,7 +240,23 @@ CCHASHMAP_INLINE cchashmap_node_t *_cchashmap_lookup(cchashmap_t *m,
 
 /* ── insert ───────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Alias for cchashmap_set(m, n, o).
+ * @param m  Target map.
+ * @param n  Node to insert.
+ * @param o  Optional output pointer for an existing duplicate node.
+ * @return true on success, false on duplicate key or invalid argument.
+ */
 #define cchashmap_insert(m, n, o) cchashmap_set((m), (n), (o))
+/**
+ * @brief Insert a node if its key is not already present.
+ * @param m     Target map.
+ * @param node  Node to insert.
+ * @param old   Optional output: on a duplicate key receives the existing
+ *              node; on success receives NULL; may be NULL.
+ * @return true on success, false on duplicate key, invalid argument, or
+ *         allocation failure.
+ */
 CCHASHMAP_INLINE bool cchashmap_set(cchashmap_t *m, cchashmap_node_t *node,
                                     cchashmap_node_t **old) CCHASHMAP_NOEXCEPT {
   if (cchashmap_unlikely(!m || !node)) return false;
@@ -250,7 +285,19 @@ CCHASHMAP_INLINE bool cchashmap_set(cchashmap_t *m, cchashmap_node_t *node,
 
 /* ── find ─────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Alias for cchashmap_get(m, n).
+ * @param m  Map to search.
+ * @param n  Probe node carrying the key.
+ * @return Matching node or NULL.
+ */
 #define cchashmap_find(m, n) cchashmap_get((m), (n))
+/**
+ * @brief Find the node whose key equals the probe's key.
+ * @param m      Map to search.
+ * @param probe  Node carrying the key to look up (not modified).
+ * @return Matching node, or NULL if not found or on invalid arguments.
+ */
 CCHASHMAP_INLINE cchashmap_node_t *cchashmap_get(cchashmap_t *m,
                                                   const cchashmap_node_t *probe) CCHASHMAP_NOEXCEPT {
   if (cchashmap_unlikely(!m || !probe || !m->buckets))
@@ -264,7 +311,19 @@ CCHASHMAP_INLINE cchashmap_node_t *cchashmap_get(cchashmap_t *m,
 
 /* ── erase ────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Alias for cchashmap_del(m, n).
+ * @param m  Target map.
+ * @param n  Node to remove.
+ */
 #define cchashmap_erase(m, n) cchashmap_del((m), (n))
+/**
+ * @brief Remove a specific node from the map.
+ * @param m     Target map.
+ * @param node  Node previously inserted; no-op if NULL or not present.
+ *
+ * Caller retains ownership of the node's memory.
+ */
 CCHASHMAP_INLINE void cchashmap_del(cchashmap_t *m, cchashmap_node_t *node) CCHASHMAP_NOEXCEPT {
   if (cchashmap_unlikely(!m || !node || !m->buckets))
     return;
@@ -278,6 +337,11 @@ CCHASHMAP_INLINE void cchashmap_del(cchashmap_t *m, cchashmap_node_t *node) CCHA
 
 /* ── size ─────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Return the number of entries in the map.
+ * @param m  Map to inspect.
+ * @return Entry count, or 0 if m is NULL.
+ */
 CCHASHMAP_INLINE size_t cchashmap_size(cchashmap_t *m) CCHASHMAP_NOEXCEPT {
   return m ? m->size : 0;
 }

@@ -257,6 +257,14 @@ _hsift_down(ccheap_t *h, size_t sz, size_t i) {
 
 #ifdef CCHEAP_NODE_INDEX
 /* ── decrease-key / update ──────────────────────────────────────────── */
+/**
+ * @brief Rebalance a node after its priority has changed.
+ * @param heap  Target heap (must have been built with CCHEAP_NODE_INDEX).
+ * @param n     Node whose priority changed and whose index is current.
+ * @return 0 on success, -1 on NULL arguments or a stale/out-of-range index.
+ *
+ * Only available when CCHEAP_NODE_INDEX is defined before inclusion.
+ */
 CCHEAP_INLINE int
 ccheap_update(ccheap_t *heap, CCHEAP_NODE_T *n) CCHEAP_NOEXCEPT
 {
@@ -305,9 +313,27 @@ ccheap_update(ccheap_t *heap, CCHEAP_NODE_T *n) CCHEAP_NOEXCEPT
  *    ccheap_size       — element count — O(1)
  */
 
+/**
+ * @brief Access a named field of a heap node.
+ * @param n     Node pointer.
+ * @param name  Field name to read.
+ * @return Value of field @p name.
+ */
 #define ccheap_node_get(n, name) (n)->name
+/**
+ * @brief Assign a named field of a heap node.
+ * @param n    Node pointer.
+ * @param name Field name to write.
+ * @param val  Value to store.
+ */
 #define ccheap_node_set(n, name, val) ccheap_node_get(n, name) = (val)
 
+/**
+ * @brief Initialize an empty D-ary heap.
+ * @param heap  Heap to initialize (NULL is an error).
+ * @param f     Priority comparison callback; ignored when CCHEAP_COMPARE is defined.
+ * @return 0 on success, -1 on invalid argument or allocation failure.
+ */
 CCHEAP_INLINE int
 ccheap_init(ccheap_t *heap, ccheap_compare_t f) CCHEAP_NOEXCEPT
 {
@@ -326,7 +352,19 @@ ccheap_init(ccheap_t *heap, ccheap_compare_t f) CCHEAP_NOEXCEPT
   return 0;
 }
 
+/**
+ * @brief Alias for ccheap_insert(h, n).
+ * @param h  Target heap.
+ * @param n  Node pointer to insert.
+ * @return 0 on success, -1 on failure.
+ */
 #define ccheap_push(h, n) ccheap_insert((h), (n))
+/**
+ * @brief Insert a node pointer into the heap in O(log len).
+ * @param heap  Target heap.
+ * @param n     Node pointer to insert (caller owns the node memory).
+ * @return 0 on success, -1 on NULL arguments or allocation failure.
+ */
 CCHEAP_INLINE int
 ccheap_insert(ccheap_t *heap, CCHEAP_NODE_T *n) CCHEAP_NOEXCEPT
 {
@@ -363,23 +401,17 @@ ccheap_insert(ccheap_t *heap, CCHEAP_NODE_T *n) CCHEAP_NOEXCEPT
 
 /* ── Floyd heap construction ────────────────────────────────────────── */
 
-/*  Replace contents with nodes[0..count-1] and establish the heap
- *  property via Floyd's bottom-up sift-down — O(count).  Pointers are
- *  shallow-copied (no node memory is allocated or freed).
+/**
+ * @brief Replace contents with nodes[0..count-1] and build a heap in O(count).
+ * @param heap   Target heap.
+ * @param nodes  Array of node pointers (shallow-copied); may be NULL when count == 0.
+ * @param count  Number of nodes; 0 empties the heap.
+ * @return 0 on success, -1 on invalid argument or allocation failure.
  *
- *  Equivalent to clearing the heap and calling ccheap_insert count
- *  times, but runs in O(count) instead of O(count · log count).
- *
- *  Returns 0 on success, -1 on invalid argument or allocation failure.
- *  When count == 0 the heap is emptied (no error).
- *
- *  Example:
- *    ccheap_t h;  ccheap_init(&h, cmp);
- *    ccheap_node_t *nodes[3] = {&a, &b, &c};
- *    ccheap_build(&h, nodes, 3);    // O(3) instead of O(3 log 3)
- *
- *  CCHEAP_NODE_INDEX note:  every node's index is set by this function;
- *  ccheap_update remains safe immediately after ccheap_build.
+ * Uses Floyd's bottom-up sift-down, which is O(count) instead of the
+ * O(count * log count) cost of repeated ccheap_insert() calls.  Node
+ * memory is neither allocated nor freed.  When CCHEAP_NODE_INDEX is
+ * defined, every node's index is refreshed.
  */
 CCHEAP_INLINE int
 ccheap_build(ccheap_t *heap, CCHEAP_NODE_T **nodes, size_t count) CCHEAP_NOEXCEPT
@@ -417,24 +449,15 @@ ccheap_build(ccheap_t *heap, CCHEAP_NODE_T **nodes, size_t count) CCHEAP_NOEXCEP
   return 0;
 }
 
-/*  Re-heapify the current data[0..len-1] in place — O(len).  Does
- *  not allocate, shrink, or change len/cap.  Useful for O(n) recovery
- *  after bulk priority changes that would otherwise require O(n log n)
- *  individual ccheap_update calls.
+/**
+ * @brief Re-heapify the current data[0..len-1] in place in O(len).
+ * @param heap  Target heap (NULL is an error).
+ * @return 0 on success, -1 on NULL heap.
  *
- *  Returns 0 on success, -1 on NULL heap.  An empty or single-element
- *  heap is a no-op (returns 0).
- *
- *  Correct use — bulk priority update, data[] pointers intact:
- *    for (size_t i = 0; i < ccheap_size(&h); i++)
- *        h.data[i]->priority += 1;
- *    ccheap_heapify(&h);
- *
- *  CCHEAP_NODE_INDEX caveat — nodes that are never sifted during Floyd
- *  retain their old index.  If data[] pointers were swapped by hand,
- *  some CCHEAP_NODE_INDEX values may be stale (ccheap_update detects
- *  this via CCHEAP_AT(heap, i) != n and returns -1).  When stale
- *  indices are unacceptable, use ccheap_build instead.
+ * Does not allocate, shrink, or change len/cap.  An empty or single-element
+ * heap is a no-op (returns 0).  When CCHEAP_NODE_INDEX is defined, nodes
+ * that are never sifted retain their old index; use ccheap_build() if
+ * stale indices are unacceptable.
  */
 CCHEAP_INLINE int
 ccheap_heapify(ccheap_t *heap) CCHEAP_NOEXCEPT
@@ -449,6 +472,11 @@ ccheap_heapify(ccheap_t *heap) CCHEAP_NOEXCEPT
   return 0;
 }
 
+/**
+ * @brief Remove and return the root (highest-priority) node in O(log len).
+ * @param heap  Target heap.
+ * @return Root node pointer, or NULL if the heap is empty or NULL.
+ */
 CCHEAP_INLINE CCHEAP_NODE_T *
 ccheap_pop(ccheap_t *heap) CCHEAP_NOEXCEPT
 {
@@ -473,6 +501,11 @@ ccheap_pop(ccheap_t *heap) CCHEAP_NOEXCEPT
   return result;
 }
 
+/**
+ * @brief Return the root (highest-priority) node without removing it.
+ * @param heap  Target heap.
+ * @return Root node pointer, or NULL if the heap is empty or NULL.
+ */
 CCHEAP_INLINE CCHEAP_NODE_T *
 ccheap_peek(ccheap_t *heap) CCHEAP_NOEXCEPT
 {
@@ -480,6 +513,11 @@ ccheap_peek(ccheap_t *heap) CCHEAP_NOEXCEPT
   return CCHEAP_PEEK(heap);
 }
 
+/**
+ * @brief Return the number of elements in the heap.
+ * @param heap  Heap to inspect.
+ * @return Element count, or 0 if heap is NULL.
+ */
 CCHEAP_INLINE size_t
 ccheap_size(const ccheap_t *heap) CCHEAP_NOEXCEPT
 {
@@ -487,6 +525,10 @@ ccheap_size(const ccheap_t *heap) CCHEAP_NOEXCEPT
   return heap->len;
 }
 
+/**
+ * @brief Reset the heap to empty without freeing the internal array or nodes.
+ * @param heap  Heap to clear (NULL is a no-op).
+ */
 CCHEAP_INLINE void
 ccheap_clear(ccheap_t *heap) CCHEAP_NOEXCEPT
 {
@@ -494,6 +536,12 @@ ccheap_clear(ccheap_t *heap) CCHEAP_NOEXCEPT
   heap->len = 0;
 }
 
+/**
+ * @brief Free the internal pointer array and reset the heap.
+ * @param heap  Heap to destroy (NULL is a no-op).
+ *
+ * Node memory is caller-owned and is not freed.
+ */
 CCHEAP_INLINE void
 ccheap_destroy(ccheap_t *heap) CCHEAP_NOEXCEPT
 {

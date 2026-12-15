@@ -150,7 +150,7 @@ int ccunicode_validate_seq(const uint8_t *p, size_t len, uint32_t *code)
 }
 
 /**
- * Convert one UTF-8 character to its UCS-4 code point.
+ * @brief Convert one UTF-8 character to its UCS-4 code point.
  *
  * @param str Pointer to UTF-8 encoded byte sequence (not necessarily null-terminated).
  * @param len Number of bytes available in the buffer (must be > 0).
@@ -166,7 +166,7 @@ int ccunicode_to_codepoint(const char *str, size_t len, uint32_t *val) CCUNICODE
 }
 
 /**
- * Encode a UCS-4 code point into UTF-8.
+ * @brief Encode a UCS-4 code point into UTF-8.
  *
  * Performance-oriented implementation:
  *     - Branchless byte-count computation (compiler emits SETcc/CMOV, not jumps).
@@ -485,7 +485,7 @@ int ccunicode_seq_len(uint8_t first) CCUNICODE_NOEXCEPT
 }
 
 /**
- * Validate that a buffer contains well-formed UTF-8.
+ * @brief Validate that a buffer contains well-formed UTF-8.
  *
  * Scans the input linearly, checking each sequence for:
  *   - valid lead byte

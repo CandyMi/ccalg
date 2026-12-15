@@ -159,8 +159,11 @@ extern "C" {
 
 /* ── data types ─────────────────────────────────────────────────────────── */
 
+/** @brief 128-bit Xoroshiro128** generator state. */
 typedef struct ccrandom128 { uint64_t seed[2]; } ccrandom128_t;
+/** @brief 256-bit Xoshiro256** generator state. */
 typedef struct ccrandom256 { uint64_t seed[4]; } ccrandom256_t;
+/** @brief 512-bit Xoshiro512** generator state. */
 typedef struct ccrandom512 { uint64_t seed[8]; } ccrandom512_t;
 
 /* ── internal helpers ─────────────────────────────────────────────────────

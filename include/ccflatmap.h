@@ -161,6 +161,12 @@ _ccflatmap_grow(ccflatmap_t *m) {
 
 /* ── lifecycle ────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Initialize an empty flat map.
+ * @param m    Map to initialize (NULL is an error).
+ * @param cmp  Key comparison callback; ignored if CCFLATMAP_COMPARE is defined.
+ * @return 0 on success, -1 on NULL argument or allocation failure.
+ */
 CCFLATMAP_INLINE int
 ccflatmap_init(ccflatmap_t *m, ccflatmap_cmp_t cmp) CCFLATMAP_NOEXCEPT {
   if (ccflatmap_unlikely(!m)) return -1;
@@ -177,6 +183,10 @@ ccflatmap_init(ccflatmap_t *m, ccflatmap_cmp_t cmp) CCFLATMAP_NOEXCEPT {
   return 0;
 }
 
+/**
+ * @brief Free the internal storage and reset the map.
+ * @param m  Map to destroy (NULL is a no-op).
+ */
 CCFLATMAP_INLINE void
 ccflatmap_destroy(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   if (!m) return;
@@ -185,6 +195,10 @@ ccflatmap_destroy(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   m->len = m->cap = 0;
 }
 
+/**
+ * @brief Reset the element count to zero without freeing storage.
+ * @param m  Map to clear (NULL is a no-op).
+ */
 CCFLATMAP_INLINE void
 ccflatmap_clear(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   if (m) m->len = 0;
@@ -192,6 +206,14 @@ ccflatmap_clear(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
 
 /* ── insert ───────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Insert an element while keeping the array sorted.
+ * @param m     Target map.
+ * @param elem  Element to insert (copied by value).
+ * @param out   Optional output: on success receives the inserted slot; on a
+ *              duplicate key receives the existing slot; may be NULL.
+ * @return 0 on success, -1 on duplicate key, invalid argument, or allocation failure.
+ */
 CCFLATMAP_INLINE int
 ccflatmap_insert(ccflatmap_t *m, CCFLATMAP_NODE_T elem,
                  CCFLATMAP_NODE_T **out) CCFLATMAP_NOEXCEPT {
@@ -227,6 +249,12 @@ ccflatmap_insert(ccflatmap_t *m, CCFLATMAP_NODE_T elem,
 
 /* ── find ─────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Binary-search for an element matching the probe key.
+ * @param m      Map to search.
+ * @param probe  Node carrying the key to look up.
+ * @return Pointer to the matching element, or NULL if not found or invalid arguments.
+ */
 CCFLATMAP_INLINE CCFLATMAP_NODE_T *
 ccflatmap_find(ccflatmap_t *m, const CCFLATMAP_NODE_T *probe) CCFLATMAP_NOEXCEPT {
   if (ccflatmap_unlikely(!m || !probe || !m->len)) return NULL;
@@ -241,6 +269,11 @@ ccflatmap_find(ccflatmap_t *m, const CCFLATMAP_NODE_T *probe) CCFLATMAP_NOEXCEPT
 
 /* ── erase ────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Remove the element matching the probe key, preserving sorted order.
+ * @param m      Target map.
+ * @param probe  Node carrying the key to remove; NULL or absent is a no-op.
+ */
 CCFLATMAP_INLINE void
 ccflatmap_erase(ccflatmap_t *m, const CCFLATMAP_NODE_T *probe) CCFLATMAP_NOEXCEPT {
   if (ccflatmap_unlikely(!m || !probe || !m->len)) return;
@@ -256,8 +289,14 @@ ccflatmap_erase(ccflatmap_t *m, const CCFLATMAP_NODE_T *probe) CCFLATMAP_NOEXCEP
   m->len--;
 }
 
-/* Erase by index — skips binary search when position is already known
-** (e.g. from a prior find).  O(n) memmove, same as erase-by-key. */
+/**
+ * @brief Erase the element at index pos, preserving sorted order.
+ * @param m    Target map.
+ * @param pos  Element index (usually obtained from a prior find()).
+ *
+ * Skips binary search when the position is already known and performs an
+ * O(n) memmove, same as erase-by-key.  Out-of-range/NULL is a no-op.
+ */
 CCFLATMAP_INLINE void
 ccflatmap_erase_at(ccflatmap_t *m, size_t pos) CCFLATMAP_NOEXCEPT {
   if (ccflatmap_unlikely(!m || pos >= m->len)) return;
@@ -268,13 +307,15 @@ ccflatmap_erase_at(ccflatmap_t *m, size_t pos) CCFLATMAP_NOEXCEPT {
   m->len--;
 }
 
-/* Unordered erase — swaps target with last element, then pops.
-** O(log n) find + O(1) swap.  Breaks sorted order — call sort() after
-** a batch of unordered erases to restore ordering.
-**
-** Pattern:
-**   for (...) ccflatmap_erase_unordered(&m, &probes[i]);
-**   ccflatmap_sort(&m);   // restore order, O(n log n) once   */
+/**
+ * @brief Erase by key without preserving sorted order.
+ * @param m      Target map.
+ * @param probe  Node carrying the key to remove; NULL or absent is a no-op.
+ *
+ * Swaps the target with the last element and then pops.  O(log n) find plus
+ * O(1) swap, but the array is no longer sorted; call ccflatmap_sort() after
+ * a batch of unordered erases to restore ordering.
+ */
 CCFLATMAP_INLINE void
 ccflatmap_erase_unordered(ccflatmap_t *m,
                           const CCFLATMAP_NODE_T *probe) CCFLATMAP_NOEXCEPT {
@@ -292,6 +333,12 @@ ccflatmap_erase_unordered(ccflatmap_t *m,
 
 /* ── access ───────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Return a pointer to the element at index i.
+ * @param m  Target map.
+ * @param i  Zero-based element index.
+ * @return Pointer to the element, or NULL if m is NULL or i is out of range.
+ */
 CCFLATMAP_INLINE CCFLATMAP_NODE_T *
 ccflatmap_at(ccflatmap_t *m, size_t i) CCFLATMAP_NOEXCEPT {
   if (ccflatmap_unlikely(!m || i >= m->len)) return NULL;
@@ -300,28 +347,55 @@ ccflatmap_at(ccflatmap_t *m, size_t i) CCFLATMAP_NOEXCEPT {
 
 /* ── iteration ────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Return a pointer to the first (lowest-key) element.
+ * @param m  Map to inspect.
+ * @return First element pointer, or NULL if the map is empty or NULL.
+ */
 CCFLATMAP_INLINE CCFLATMAP_NODE_T *
 ccflatmap_begin(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   return (m && m->len) ? &m->buckets[0] : NULL;
 }
 
+/**
+ * @brief Return the end sentinel.
+ * @param m  Map (ignored; may be NULL).
+ * @return Always NULL.
+ */
 CCFLATMAP_INLINE CCFLATMAP_NODE_T *
 ccflatmap_end(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   (void)m;
   return NULL;
 }
 
+/**
+ * @brief Return a pointer to the last (highest-key) element.
+ * @param m  Map to inspect.
+ * @return Last element pointer, or NULL if the map is empty or NULL.
+ */
 CCFLATMAP_INLINE CCFLATMAP_NODE_T *
 ccflatmap_rbegin(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   return (m && m->len) ? &m->buckets[m->len - 1] : NULL;
 }
 
+/**
+ * @brief Return the next element after p.
+ * @param m  Map that owns p (needed for bounds).
+ * @param p  Current element pointer.
+ * @return Next element pointer, or NULL at the end or on invalid arguments.
+ */
 CCFLATMAP_INLINE CCFLATMAP_NODE_T *
 ccflatmap_next(ccflatmap_t *m, CCFLATMAP_NODE_T *p) CCFLATMAP_NOEXCEPT {
   if (!m || !p || (size_t)(p - m->buckets) >= m->len - 1) return NULL;
   return p + 1;
 }
 
+/**
+ * @brief Return the element preceding p.
+ * @param m  Map that owns p (needed for bounds).
+ * @param p  Current element pointer.
+ * @return Previous element pointer, or NULL at the start or on invalid arguments.
+ */
 CCFLATMAP_INLINE CCFLATMAP_NODE_T *
 ccflatmap_prev(ccflatmap_t *m, CCFLATMAP_NODE_T *p) CCFLATMAP_NOEXCEPT {
   if (!m || !p || p <= m->buckets) return NULL;
@@ -330,16 +404,31 @@ ccflatmap_prev(ccflatmap_t *m, CCFLATMAP_NODE_T *p) CCFLATMAP_NOEXCEPT {
 
 /* ── query ────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Return the number of elements in the map.
+ * @param m  Map to inspect.
+ * @return Element count, or 0 if m is NULL.
+ */
 CCFLATMAP_INLINE size_t
 ccflatmap_size(const ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   return m ? m->len : 0;
 }
 
+/**
+ * @brief Test whether the map is empty.
+ * @param m  Map to inspect.
+ * @return Non-zero if the map is empty or NULL, zero otherwise.
+ */
 CCFLATMAP_INLINE int
 ccflatmap_empty(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   return !m || m->len == 0;
 }
 
+/**
+ * @brief Return the current storage capacity in elements.
+ * @param m  Map to inspect.
+ * @return Capacity, or 0 if m is NULL.
+ */
 CCFLATMAP_INLINE size_t
 ccflatmap_capacity(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   return m ? m->cap : 0;
@@ -347,6 +436,13 @@ ccflatmap_capacity(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
 
 /* ── reserve ──────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Grow the storage capacity to at least new_cap.
+ * @param m        Target map.
+ * @param new_cap  Requested capacity; must exceed the current capacity.
+ * @return 0 on success, -1 on NULL/uninitialized map, new_cap not greater
+ *         than the current capacity, or allocation failure.
+ */
 CCFLATMAP_INLINE int
 ccflatmap_reserve(ccflatmap_t *m, size_t new_cap) CCFLATMAP_NOEXCEPT {
   if (!m || !m->buckets || new_cap <= m->cap) return -1;
@@ -360,13 +456,15 @@ ccflatmap_reserve(ccflatmap_t *m, size_t new_cap) CCFLATMAP_NOEXCEPT {
 
 /* ── bulk insert ──────────────────────────────────────────────────────── */
 
-/* Append without maintaining sorted order — O(1) amortized.
-** Use ccflatmap_sort() afterwards to restore order.
-**
-** Pattern for bulk insert:
-**   ccflatmap_reserve(&m, N);
-**   for (...) ccflatmap_push_back(&m, elem);
-**   ccflatmap_sort(&m);   // O(N log N) instead of O(N²)      */
+/**
+ * @brief Append an element without maintaining sorted order in O(1) amortized.
+ * @param m     Target map.
+ * @param elem  Element to append (copied by value).
+ * @return 0 on success, -1 on NULL/uninitialized map or allocation failure.
+ *
+ * Use ccflatmap_sort() afterwards to restore order.  Typical bulk pattern:
+ * reserve(N), loop push_back(), then sort() once.
+ */
 CCFLATMAP_INLINE int
 ccflatmap_push_back(ccflatmap_t *m, CCFLATMAP_NODE_T elem) CCFLATMAP_NOEXCEPT {
   if (ccflatmap_unlikely(!m || !m->buckets)) return -1;
@@ -449,6 +547,10 @@ _ccflatmap_qsort(CCFLATMAP_NODE_T *lo, CCFLATMAP_NODE_T *hi
 
 /* ── sort ─────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Sort the elements in place using the configured comparison.
+ * @param m  Map to sort (NULL or fewer than 2 elements is a no-op).
+ */
 CCFLATMAP_INLINE void
 ccflatmap_sort(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
   if (!m || ccflatmap_size(m) <= 1) return;

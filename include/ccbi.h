@@ -299,16 +299,28 @@ ccbi_udiv_limb(ccbi_t *q, uint32_t *r, const ccbi_t *a, uint32_t v) CCBI_NOEXCEP
  *  ── Lifecycle ──
  * ========================================================================== */
 
+/**
+ * @brief Initialize a big integer to zero using inline SSO storage.
+ * @param z  Big integer to initialize (must not be NULL).
+ */
 CCBI_INLINE void ccbi_init(ccbi_t *z) CCBI_NOEXCEPT {
   z->limbs = z->internal;
   ccbi_zero(z);
 }
 
+/**
+ * @brief Release heap storage (if any) and reset to zero.
+ * @param z  Big integer to release; NULL is a no-op.
+ */
 CCBI_INLINE void ccbi_destroy(ccbi_t *z) CCBI_NOEXCEPT {
   if (!z) return;
   ccbi_zero(z);
 }
 
+/**
+ * @brief Reset to zero, returning heap storage to the inline buffer.
+ * @param z  Big integer to clear (must not be NULL).
+ */
 CCBI_INLINE void ccbi_zero(ccbi_t *z) CCBI_NOEXCEPT {
   if (z->limbs != z->internal) {
     CCBI_FREE(z->limbs);
@@ -319,6 +331,10 @@ CCBI_INLINE void ccbi_zero(ccbi_t *z) CCBI_NOEXCEPT {
   z->cap  = 0;
 }
 
+/**
+ * @brief Set to the value one using inline SSO storage.
+ * @param z  Big integer to set (must not be NULL).
+ */
 CCBI_INLINE void ccbi_one(ccbi_t *z) CCBI_NOEXCEPT {
   if (z->limbs != z->internal) {
     CCBI_FREE(z->limbs);
@@ -329,6 +345,12 @@ CCBI_INLINE void ccbi_one(ccbi_t *z) CCBI_NOEXCEPT {
   CCBI_SET_SIGN(z, 1);
 }
 
+/**
+ * @brief Deep-copy the value of src into z.
+ * @param z    Destination (may alias src).
+ * @param src  Source big integer.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int ccbi_copy(ccbi_t *z, const ccbi_t *src) CCBI_NOEXCEPT {
   if (z == src) return 0;
   uint32_t su = CCBI_USED(src);
@@ -339,6 +361,11 @@ CCBI_INLINE int ccbi_copy(ccbi_t *z, const ccbi_t *src) CCBI_NOEXCEPT {
   return 0;
 }
 
+/**
+ * @brief Exchange two big integers in O(1), handling SSO buffers safely.
+ * @param a  First big integer.
+ * @param b  Second big integer (may equal a).
+ */
 CCBI_INLINE void ccbi_swap(ccbi_t *a, ccbi_t *b) CCBI_NOEXCEPT {
   if (a == b) return;
 
@@ -359,6 +386,12 @@ CCBI_INLINE void ccbi_swap(ccbi_t *a, ccbi_t *b) CCBI_NOEXCEPT {
  *  ── Assignment ──
  * ========================================================================== */
 
+/**
+ * @brief Assign a signed 64-bit integer value.
+ * @param z  Destination big integer.
+ * @param v  Signed 64-bit value.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int ccbi_from_int(ccbi_t *z, int64_t v) CCBI_NOEXCEPT {
   if (v == 0) { ccbi_zero(z); return 0; }
   if (ccbi_grow(z, 2)) return -1;
@@ -370,6 +403,12 @@ CCBI_INLINE int ccbi_from_int(ccbi_t *z, int64_t v) CCBI_NOEXCEPT {
   CCBI_SET_USED(z, (uv > 0xFFFFFFFFULL) ? 2 : 1);
   return 0;
 }
+/**
+ * @brief Assign an unsigned 64-bit integer value.
+ * @param z  Destination big integer.
+ * @param v  Unsigned 64-bit value.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int ccbi_from_uint(ccbi_t *z, uint64_t v) CCBI_NOEXCEPT {
   if (v == 0) { ccbi_zero(z); return 0; }
   if (ccbi_grow(z, 2)) return -1;
@@ -385,6 +424,15 @@ CCBI_INLINE int ccbi_from_uint(ccbi_t *z, uint64_t v) CCBI_NOEXCEPT {
 #define CCBI_STR_CHUNK     9
 #define CCBI_STR_CHUNK_BASE 1000000000u  /* 10^9 */
 
+/**
+ * @brief Parse a string in base 2..36 into a big integer.
+ * @param z    Destination big integer.
+ * @param str  Null-terminated input; leading whitespace and an optional
+ *             '+' or '-' sign are accepted.
+ * @param base Radix in the range 2..36.
+ * @return 0 on success, -1 on invalid argument, unparseable input, or
+ *         allocation failure.
+ */
 CCBI_INLINE int
 ccbi_from_str(ccbi_t *z, const char *str, int base) CCBI_NOEXCEPT {
   if (!z || !str) return -1;
@@ -441,13 +489,39 @@ ccbi_from_str(ccbi_t *z, const char *str, int base) CCBI_NOEXCEPT {
  *  ── Comparison ──
  * ========================================================================== */
 
+/**
+ * @brief Return the sign of a big integer.
+ * @param z  Big integer to inspect.
+ * @return -1 if negative, 0 if zero, 1 if positive.
+ */
 CCBI_INLINE int ccbi_sign(const ccbi_t *z) CCBI_NOEXCEPT { return (int)CCBI_SIGN(z); }
+/**
+ * @brief Test whether a big integer is zero.
+ * @param z  Big integer to test.
+ * @return 1 if zero, 0 otherwise.
+ */
 CCBI_INLINE int ccbi_is_zero(const ccbi_t *z) CCBI_NOEXCEPT { return CCBI_USED(z) == 0; }
+/**
+ * @brief Test whether a big integer equals one.
+ * @param z  Big integer to test.
+ * @return 1 if equal to one, 0 otherwise.
+ */
 CCBI_INLINE int ccbi_is_one(const ccbi_t *z) CCBI_NOEXCEPT {
   return CCBI_SIGN(z) == 1 && CCBI_USED(z) == 1 && z->limbs[0] == 1;
 }
+/**
+ * @brief Test whether a big integer is negative.
+ * @param z  Big integer to test.
+ * @return 1 if negative, 0 otherwise.
+ */
 CCBI_INLINE int ccbi_is_neg(const ccbi_t *z) CCBI_NOEXCEPT { return CCBI_SIGN(z) < 0; }
 
+/**
+ * @brief Compare the absolute values of two big integers.
+ * @param a  First operand.
+ * @param b  Second operand.
+ * @return -1 if |a| < |b|, 0 if equal, 1 if |a| > |b|.
+ */
 CCBI_INLINE int
 ccbi_cmp_abs(const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   uint32_t au = CCBI_USED(a), bu = CCBI_USED(b);
@@ -460,6 +534,12 @@ ccbi_cmp_abs(const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   return 0;
 }
 
+/**
+ * @brief Compare two signed big integers.
+ * @param a  First operand.
+ * @param b  Second operand.
+ * @return -1 if a < b, 0 if a == b, 1 if a > b.
+ */
 CCBI_INLINE int
 ccbi_cmp(const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   int as = CCBI_SIGN(a), bs = CCBI_SIGN(b);
@@ -469,6 +549,12 @@ ccbi_cmp(const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   return (as < 0) ? -r : r;
 }
 
+/**
+ * @brief Compare a big integer with a signed 64-bit integer.
+ * @param a  Big integer operand.
+ * @param b  Signed 64-bit operand.
+ * @return -1 if a < b, 0 if a == b, 1 if a > b.
+ */
 CCBI_INLINE int
 ccbi_cmp_int(const ccbi_t *a, int64_t b) CCBI_NOEXCEPT {
   ccbi_t tmp; ccbi_init(&tmp); ccbi_from_int(&tmp, b);
@@ -481,6 +567,13 @@ ccbi_cmp_int(const ccbi_t *a, int64_t b) CCBI_NOEXCEPT {
  *  ── Arithmetic ──
  * ========================================================================== */
 
+/**
+ * @brief Compute z = a + b.
+ * @param z  Destination (may alias a or b).
+ * @param a  First operand.
+ * @param b  Second operand.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_add(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   if (CCBI_USED(a) == 0) return ccbi_copy(z, b);
@@ -501,6 +594,13 @@ ccbi_add(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   return r;
 }
 
+/**
+ * @brief Compute z = a - b.
+ * @param z  Destination (may alias a or b).
+ * @param a  Minuend.
+ * @param b  Subtrahend.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_sub(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   ccbi_t nb; ccbi_init(&nb);
@@ -510,6 +610,12 @@ ccbi_sub(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   return r;
 }
 
+/**
+ * @brief Add an unsigned 32-bit value in place: z += v.
+ * @param z  Big integer to update.
+ * @param v  Value to add.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_add_uint(ccbi_t *z, uint32_t v) CCBI_NOEXCEPT {
   if (v == 0) return 0;
@@ -540,6 +646,12 @@ ccbi_add_uint(ccbi_t *z, uint32_t v) CCBI_NOEXCEPT {
   return 0;
 }
 
+/**
+ * @brief Multiply in place by an unsigned 32-bit value: z *= v.
+ * @param z  Big integer to multiply.
+ * @param v  Multiplier.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_mul_uint(ccbi_t *z, uint32_t v) CCBI_NOEXCEPT {
   uint32_t zu = CCBI_USED(z);
@@ -900,6 +1012,13 @@ cleanup:
  *   KARATSUBA_THRESH ≤ n < TOOM3_THRESH → Karatsuba
  *   n ≥ TOOM3_THRESH      → Toom-3                              */
 
+/**
+ * @brief Compute z = a * b using schoolbook / Karatsuba / Toom-3 dispatch.
+ * @param z  Destination.
+ * @param a  First factor.
+ * @param b  Second factor.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_mul(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   uint32_t alen = CCBI_USED(a), blen = CCBI_USED(b);
@@ -914,6 +1033,13 @@ ccbi_mul(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   return 0;
 }
 
+/**
+ * @brief Compute z += x * y (multiply-add with a 32-bit multiplier).
+ * @param z  Accumulator and destination.
+ * @param x  Multiplicand.
+ * @param y  Unsigned 32-bit multiplier.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_muladd(ccbi_t *z, const ccbi_t *x, uint32_t y) CCBI_NOEXCEPT {
   /* z = z + x * y  (used by div_rem). */
@@ -939,6 +1065,14 @@ ccbi_muladd(ccbi_t *z, const ccbi_t *x, uint32_t y) CCBI_NOEXCEPT {
   return 0;
 }
 
+/**
+ * @brief Signed division with quotient and remainder: a = q * b + r.
+ * @param q  Quotient output; may be NULL to discard the quotient.
+ * @param r  Remainder output (same sign as a); may be NULL to discard it.
+ * @param a  Dividend.
+ * @param b  Divisor; must be non-NULL and non-zero.
+ * @return 0 on success, -1 if b is zero/NULL or on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_div_rem(ccbi_t *q, ccbi_t *r, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   if (!b || CCBI_USED(b) == 0) return -1;
@@ -1101,6 +1235,13 @@ ccbi_div_rem(ccbi_t *q, ccbi_t *r, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCE
   return 0;
 }
 
+/**
+ * @brief Compute the non-negative remainder: r = a mod m.
+ * @param r  Destination remainder.
+ * @param a  Dividend.
+ * @param m  Non-zero modulus.
+ * @return 0 on success, -1 if m is zero/NULL or on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_mod(ccbi_t *r, const ccbi_t *a, const ccbi_t *m) CCBI_NOEXCEPT {
   int ret = ccbi_div_rem(NULL, r, a, m);
@@ -1109,13 +1250,33 @@ ccbi_mod(ccbi_t *r, const ccbi_t *a, const ccbi_t *m) CCBI_NOEXCEPT {
   return 0;
 }
 
+/**
+ * @brief Set z = -a.
+ * @param z  Destination (may alias a).
+ * @param a  Operand.
+ */
 CCBI_INLINE void ccbi_neg(ccbi_t *z, const ccbi_t *a) CCBI_NOEXCEPT {
   ccbi_copy(z, a); CCBI_SET_SIGN(z, (int32_t)(-CCBI_SIGN(z)));
 }
+/**
+ * @brief Set z = |a|.
+ * @param z  Destination (may alias a).
+ * @param a  Operand.
+ */
 CCBI_INLINE void ccbi_abs(ccbi_t *z, const ccbi_t *a) CCBI_NOEXCEPT {
   ccbi_copy(z, a); if (CCBI_SIGN(z) < 0) CCBI_SET_SIGN(z, 1);
 }
+/**
+ * @brief Increment in place: z += 1.
+ * @param z  Big integer to increment.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int ccbi_inc(ccbi_t *z) CCBI_NOEXCEPT { return ccbi_add_uint(z, 1); }
+/**
+ * @brief Decrement in place: z -= 1.
+ * @param z  Big integer to decrement.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int ccbi_dec(ccbi_t *z) CCBI_NOEXCEPT {
   ccbi_t one; ccbi_init(&one); ccbi_one(&one);
   int r = ccbi_sub(z, z, &one);
@@ -1127,6 +1288,11 @@ CCBI_INLINE int ccbi_dec(ccbi_t *z) CCBI_NOEXCEPT {
  *  ── Shifts ──
  * ========================================================================== */
 
+/**
+ * @brief Return the number of significant bits (0 for zero).
+ * @param z  Big integer to inspect.
+ * @return Bit length of |z|.
+ */
 CCBI_INLINE size_t
 ccbi_bit_length(const ccbi_t *z) CCBI_NOEXCEPT {
   uint32_t zu = CCBI_USED(z);
@@ -1134,6 +1300,13 @@ ccbi_bit_length(const ccbi_t *z) CCBI_NOEXCEPT {
   return (size_t)(zu - 1) * 32 + (32 - ccbi_clz32(z->limbs[zu - 1]));
 }
 
+/**
+ * @brief Compute z = a << n (left shift by n bits).
+ * @param z  Destination (may alias a).
+ * @param a  Operand.
+ * @param n  Shift amount in bits.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_shl(ccbi_t *z, const ccbi_t *a, size_t n) CCBI_NOEXCEPT {
   uint32_t au = CCBI_USED(a);
@@ -1158,6 +1331,13 @@ ccbi_shl(ccbi_t *z, const ccbi_t *a, size_t n) CCBI_NOEXCEPT {
   return 0;
 }
 
+/**
+ * @brief Compute z = a >> n (right shift by n bits).
+ * @param z  Destination (may alias a).
+ * @param a  Operand.
+ * @param n  Shift amount in bits.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_shr(ccbi_t *z, const ccbi_t *a, size_t n) CCBI_NOEXCEPT {
   uint32_t au = CCBI_USED(a);
@@ -1185,9 +1365,12 @@ ccbi_shr(ccbi_t *z, const ccbi_t *a, size_t n) CCBI_NOEXCEPT {
  *  ── Bitwise operations ──
  * ========================================================================== */
 
-/*  z = a & b  — bitwise AND of magnitudes (result ≥ 0).
- *
- *  Returns 0 on success, -1 on allocation failure.
+/**
+ * @brief Compute z = a & b (bitwise AND of magnitudes, result >= 0).
+ * @param z  Destination.
+ * @param a  First operand.
+ * @param b  Second operand.
+ * @return 0 on success, -1 on allocation failure.
  */
 CCBI_INLINE int
 ccbi_and(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
@@ -1205,9 +1388,12 @@ ccbi_and(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   return 0;
 }
 
-/*  z = a | b  — bitwise OR of magnitudes (result ≥ 0).
- *
- *  Returns 0 on success, -1 on allocation failure.
+/**
+ * @brief Compute z = a | b (bitwise OR of magnitudes, result >= 0).
+ * @param z  Destination.
+ * @param a  First operand.
+ * @param b  Second operand.
+ * @return 0 on success, -1 on allocation failure.
  */
 CCBI_INLINE int
 ccbi_or(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
@@ -1230,9 +1416,12 @@ ccbi_or(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   return 0;
 }
 
-/*  z = a ^ b  — bitwise XOR of magnitudes (result ≥ 0).
- *
- *  Returns 0 on success, -1 on allocation failure.
+/**
+ * @brief Compute z = a ^ b (bitwise XOR of magnitudes, result >= 0).
+ * @param z  Destination.
+ * @param a  First operand.
+ * @param b  Second operand.
+ * @return 0 on success, -1 on allocation failure.
  */
 CCBI_INLINE int
 ccbi_xor(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
@@ -1256,12 +1445,14 @@ ccbi_xor(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   return 0;
 }
 
-/*  z = ~a  — one's complement, within the significant bit-length of a.
+/**
+ * @brief Compute z = ~a within bit_length(a) bits (result >= 0).
+ * @param z  Destination.
+ * @param a  Operand.
+ * @return 0 on success, -1 on allocation failure.
  *
- *  Only bits 0..bit_length(a)-1 are flipped; all higher bits are cleared.
- *  So ~0 = 0, ~1 = 0, ~2 = 1, ~(2^k-1) = 0.  Result ≥ 0.
- *
- *  Returns 0 on success, -1 on allocation failure.
+ * Only bits 0..bit_length(a)-1 are flipped; higher bits are cleared.
+ * For example ~0 = 0, ~1 = 0, ~2 = 1, ~(2^k-1) = 0.
  */
 CCBI_INLINE int
 ccbi_not(ccbi_t *z, const ccbi_t *a) CCBI_NOEXCEPT {
@@ -1289,7 +1480,12 @@ ccbi_not(ccbi_t *z, const ccbi_t *a) CCBI_NOEXCEPT {
 
 /* ── Single-bit operations ── */
 
-/*  Return 0/1 — test bit i (0-indexed, LSB first). */
+/**
+ * @brief Test bit i (0-indexed, LSB first).
+ * @param z  Big integer to inspect.
+ * @param i  Bit index.
+ * @return 0 or 1; out-of-range bits read as 0.
+ */
 CCBI_INLINE int
 ccbi_test_bit(const ccbi_t *z, size_t i) CCBI_NOEXCEPT {
   size_t limb = i / 32;
@@ -1297,7 +1493,12 @@ ccbi_test_bit(const ccbi_t *z, size_t i) CCBI_NOEXCEPT {
   return (int)((z->limbs[limb] >> (i % 32)) & UINT32_C(1));
 }
 
-/*  Set bit i to 1.  Grows the limb array if i is beyond current length. */
+/**
+ * @brief Set bit i to 1, growing the limb array if needed.
+ * @param z  Big integer to update.
+ * @param i  Bit index (0-indexed, LSB first).
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_set_bit(ccbi_t *z, size_t i) CCBI_NOEXCEPT {
   size_t limb = i / 32;
@@ -1314,7 +1515,12 @@ ccbi_set_bit(ccbi_t *z, size_t i) CCBI_NOEXCEPT {
   return 0;
 }
 
-/*  Clear bit i to 0.  No-op if i is beyond current limb span. */
+/**
+ * @brief Clear bit i to 0; out-of-range bits are a no-op.
+ * @param z  Big integer to update.
+ * @param i  Bit index (0-indexed, LSB first).
+ * @return 0 on success.
+ */
 CCBI_INLINE int
 ccbi_clear_bit(ccbi_t *z, size_t i) CCBI_NOEXCEPT {
   size_t limb = i / 32;
@@ -1324,8 +1530,12 @@ ccbi_clear_bit(ccbi_t *z, size_t i) CCBI_NOEXCEPT {
   return 0;
 }
 
-/*  Flip (toggle) bit i.  Grows the limb array if i is beyond current
- *  length (since 0 ^ 1 = 1). */
+/**
+ * @brief Flip (toggle) bit i, growing the limb array if needed.
+ * @param z  Big integer to update.
+ * @param i  Bit index (0-indexed, LSB first).
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_flip_bit(ccbi_t *z, size_t i) CCBI_NOEXCEPT {
   size_t limb = i / 32;
@@ -1346,6 +1556,13 @@ ccbi_flip_bit(ccbi_t *z, size_t i) CCBI_NOEXCEPT {
  *  ── Number theory ──
  * ========================================================================== */
 
+/**
+ * @brief Compute the non-negative greatest common divisor: z = gcd(|a|, |b|).
+ * @param z  Destination.
+ * @param a  First operand.
+ * @param b  Second operand.
+ * @return 0 on success, -1 on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_gcd(ccbi_t *z, const ccbi_t *a, const ccbi_t *b) CCBI_NOEXCEPT {
   uint32_t au = CCBI_USED(a), bu = CCBI_USED(b);
@@ -1535,6 +1752,14 @@ ccbi_mont_precompute(ccbi_t *R, ccbi_t *R2, const ccbi_t *m,
   return ret;
 }
 
+/**
+ * @brief Compute modular exponentiation: z = base^exp mod mod.
+ * @param z     Destination (result is non-negative).
+ * @param base  Base value.
+ * @param exp   Non-negative exponent; 0 yields 1.
+ * @param mod   Non-zero modulus.
+ * @return 0 on success, -1 if mod is zero or on allocation failure.
+ */
 CCBI_INLINE int
 ccbi_pow_mod(ccbi_t *z, const ccbi_t *base, const ccbi_t *exp,
              const ccbi_t *mod) CCBI_NOEXCEPT {
@@ -1703,7 +1928,7 @@ ccbi_to_str_buf(const ccbi_t *z, char *buf, size_t len, int base) CCBI_NOEXCEPT 
 
   int need = ccbi_to_str_len(z, base);
   if (need < 0 || (size_t)need > len) return -1;
-  // size_t sign_ch = (CCBI_SIGN(z) < 0) ? 1 : 0;
+  /* size_t sign_ch = (CCBI_SIGN(z) < 0) ? 1 : 0; */
 
   size_t pos = need - 1;
   buf[pos] = '\0';
@@ -1725,7 +1950,13 @@ ccbi_to_str_buf(const ccbi_t *z, char *buf, size_t len, int base) CCBI_NOEXCEPT 
   return (int)written;
 }
 
-/** @brief Convenience wrapper — allocates the output string. */
+/**
+ * @brief Convert a big integer to a newly allocated base-string.
+ * @param z     Big integer to convert.
+ * @param base  Radix in the range 2..36.
+ * @return Heap-allocated null-terminated string (release with ccbi_free_str()),
+ *         or NULL on invalid input / allocation failure.
+ */
 CCBI_INLINE char *
 ccbi_to_str_alloc(const ccbi_t *z, int base) CCBI_NOEXCEPT {
   int n = ccbi_to_str_len(z, base);
@@ -1738,13 +1969,26 @@ ccbi_to_str_alloc(const ccbi_t *z, int base) CCBI_NOEXCEPT {
   return s;
 }
 
-/** Old name kept for compatibility. */
-/** Convenience wrapper — ccbi_to_str(z, base) calls alloc under the hood.
- *  For buffer-based conversion use ccbi_to_str_buf(z, buf, len, base). */
+/**
+ * @brief Compatibility alias for ccbi_to_str_alloc(z, base).
+ * @param z     Big integer to convert.
+ * @param base  Radix in the range 2..36.
+ * @return Heap-allocated null-terminated string (release with ccbi_free_str()),
+ *         or NULL on invalid input / allocation failure.
+ */
 #define ccbi_to_str(z, base) ccbi_to_str_alloc(z, base)
 
+/**
+ * @brief Free a string returned by ccbi_to_str() or ccbi_to_str_alloc().
+ * @param s  String to free; NULL is accepted.
+ */
 CCBI_INLINE void ccbi_free_str(char *s) CCBI_NOEXCEPT { CCBI_FREE(s); }
 
+/**
+ * @brief Convert the low 64 bits of a big integer to int64_t.
+ * @param z  Big integer to convert.
+ * @return Signed 64-bit value formed from limbs[0..1], negated if z < 0.
+ */
 CCBI_INLINE int64_t
 ccbi_to_int(const ccbi_t *z) CCBI_NOEXCEPT {
   uint32_t zu = CCBI_USED(z);
@@ -1757,6 +2001,13 @@ ccbi_to_int(const ccbi_t *z) CCBI_NOEXCEPT {
   return (int64_t)(CCBI_SIGN(z) < 0 ? -v : v);
 }
 
+/**
+ * @brief Print a big integer to stdout in the given base.
+ * @param z        Big integer to print.
+ * @param base     Radix in the range 2..36.
+ * @param newline  Non-zero to append a trailing newline.
+ * @return 0 on success, -1 on conversion or write failure.
+ */
 CCBI_INLINE int
 ccbi_print(const ccbi_t *z, int base, int newline) CCBI_NOEXCEPT {
   char *s = ccbi_to_str(z, base);

@@ -257,6 +257,11 @@ CCMAP_INLINE void _rb_del_fix(ccmap_t *m, ccmap_node_t *x, ccmap_node_t *xp) {
 
 /* ── public API ───────────────────────────────────────────────────────── */
 
+/**
+ * @brief Initialize an empty red-black tree map.
+ * @param m    Map to initialize (NULL is a no-op).
+ * @param cmp  Key comparison callback; ignored if CCMAP_COMPARE is defined.
+ */
 CCMAP_INLINE void ccmap_init(ccmap_t *m, ccmap_cmp_t cmp) CCMAP_NOEXCEPT {
   if (ccmap_unlikely(!m)) return;
   m->root  = NULL;
@@ -270,6 +275,14 @@ CCMAP_INLINE void ccmap_init(ccmap_t *m, ccmap_cmp_t cmp) CCMAP_NOEXCEPT {
 #endif
 }
 
+/**
+ * @brief Insert a node into the map.
+ * @param m     Target map.
+ * @param node  Node to insert; key ordering is determined by the comparator.
+ * @param out   Optional output pointer. On success receives @p node; on a
+ *              duplicate key receives the existing node; may be NULL.
+ * @return 0 on success, -1 on duplicate key or invalid argument.
+ */
 CCMAP_INLINE int ccmap_insert(ccmap_t *m, ccmap_node_t *node, ccmap_node_t **out) CCMAP_NOEXCEPT {
   if (ccmap_unlikely(!m || !node)) return -1;
   node->child[CCMAP_LEFT] = node->child[CCMAP_RIGHT] = NULL;
@@ -325,6 +338,12 @@ CCMAP_INLINE int ccmap_insert(ccmap_t *m, ccmap_node_t *node, ccmap_node_t **out
   return 0;
 }
 
+/**
+ * @brief Find a node whose key equals the probe.
+ * @param m      Map to search.
+ * @param probe  Node carrying the key to look up.
+ * @return Matching node pointer, or NULL if not found or arguments are NULL.
+ */
 CCMAP_INLINE ccmap_node_t *ccmap_find(ccmap_t *m, const ccmap_node_t *probe) CCMAP_NOEXCEPT {
   if (ccmap_unlikely(!m || !probe)) return NULL;
   ccmap_node_t *x = m->root;
@@ -341,6 +360,12 @@ CCMAP_INLINE ccmap_node_t *ccmap_find(ccmap_t *m, const ccmap_node_t *probe) CCM
   return NULL;
 }
 
+/**
+ * @brief Remove a node from the map and rebalance the tree.
+ * @param m  Target map.
+ * @param z  Node to remove (caller retains ownership of its memory);
+ *           NULL is a no-op.
+ */
 CCMAP_INLINE void ccmap_erase(ccmap_t *m, ccmap_node_t *z) CCMAP_NOEXCEPT {
   if (ccmap_unlikely(!m || !z)) return;
   ccmap_node_t *y = z, *x = NULL, *xp = NULL;
@@ -374,12 +399,42 @@ CCMAP_INLINE void ccmap_erase(ccmap_t *m, ccmap_node_t *z) CCMAP_NOEXCEPT {
   if (yc == CCMAP_BLACK) _rb_del_fix(m, x, xp);
 }
 
+/**
+ * @brief Return the minimum-key node (cached for O(1) access).
+ * @param m  Map to inspect.
+ * @return Minimum node, or NULL if the map is empty or NULL.
+ */
 CCMAP_INLINE ccmap_node_t *ccmap_first(ccmap_t *m) CCMAP_NOEXCEPT  { return m ? m->first : NULL; }
+/**
+ * @brief Return the minimum-key node (alias of ccmap_first).
+ * @param m  Map to inspect.
+ * @return Minimum node, or NULL if the map is empty or NULL.
+ */
 CCMAP_INLINE ccmap_node_t *ccmap_begin(ccmap_t *m) CCMAP_NOEXCEPT   { return m ? m->first : NULL; }
+/**
+ * @brief Return the end sentinel.
+ * @param m  Map (ignored; may be NULL).
+ * @return Always NULL.
+ */
 CCMAP_INLINE ccmap_node_t *ccmap_end(ccmap_t *m) CCMAP_NOEXCEPT     { (void)m; return NULL; }
+/**
+ * @brief Return the maximum-key node (cached for O(1) access).
+ * @param m  Map to inspect.
+ * @return Maximum node, or NULL if the map is empty or NULL.
+ */
 CCMAP_INLINE ccmap_node_t *ccmap_rbegin(ccmap_t *m) CCMAP_NOEXCEPT  { return m ? m->last : NULL; }
+/**
+ * @brief Return the maximum-key node (alias of ccmap_rbegin).
+ * @param m  Map to inspect.
+ * @return Maximum node, or NULL if the map is empty or NULL.
+ */
 CCMAP_INLINE ccmap_node_t *ccmap_last(ccmap_t *m) CCMAP_NOEXCEPT    { return ccmap_rbegin(m); }
 
+/**
+ * @brief Return the in-order successor of a node.
+ * @param x  Node to step from.
+ * @return Next node, or NULL if x is NULL or is the last node.
+ */
 CCMAP_INLINE ccmap_node_t *ccmap_next(ccmap_node_t *x) CCMAP_NOEXCEPT {
   if (!x) return NULL;
   if (x->child[CCMAP_RIGHT]) return _rb_min(x->child[CCMAP_RIGHT]);
@@ -390,6 +445,11 @@ CCMAP_INLINE ccmap_node_t *ccmap_next(ccmap_node_t *x) CCMAP_NOEXCEPT {
   }
   return p;
 }
+/**
+ * @brief Return the in-order predecessor of a node.
+ * @param x  Node to step from.
+ * @return Previous node, or NULL if x is NULL or is the first node.
+ */
 CCMAP_INLINE ccmap_node_t *ccmap_prev(ccmap_node_t *x) CCMAP_NOEXCEPT {
   if (!x) return NULL;
   if (x->child[CCMAP_LEFT]) { x = x->child[CCMAP_LEFT]; while (x->child[CCMAP_RIGHT]) { CCMAP_PREFETCH_R(x->child[CCMAP_RIGHT]); x = x->child[CCMAP_RIGHT]; } return x; }
@@ -401,7 +461,16 @@ CCMAP_INLINE ccmap_node_t *ccmap_prev(ccmap_node_t *x) CCMAP_NOEXCEPT {
   return p;
 }
 
+/**
+ * @brief Return the number of elements in the map.
+ * @param m  Map to inspect.
+ * @return Element count, or 0 if m is NULL.
+ */
 CCMAP_INLINE size_t ccmap_size(const ccmap_t *m) CCMAP_NOEXCEPT { return m ? m->size : 0; }
+/**
+ * @brief Remove all elements from the map without freeing node memory.
+ * @param m  Map to clear (NULL is a no-op; caller owns node memory).
+ */
 CCMAP_INLINE void   ccmap_clear(ccmap_t *m) CCMAP_NOEXCEPT { if (m) { m->root = NULL; m->first = NULL; m->last = NULL; m->size = 0; } }
 
 /* ── diagnostic ───────────────────────────────────────────────────────── */
@@ -416,9 +485,13 @@ static int _rb_height(const ccmap_node_t *n) {
 }
 #endif
 
-/* Red-black tree worst-case height bound: ≤ 2·⌊log₂(n+1)⌋.
-** Debug (NDEBUG not defined): actual tree traversal.
-** Release (NDEBUG defined): O(1) estimate from size — no tree traversal. */
+/**
+ * @brief Return the tree height.
+ * @param m  Map to inspect.
+ * @return Tree height; 0 for an empty map. Debug builds (NDEBUG undefined)
+ *         traverse the tree for the exact height; release builds return an
+ *         O(1) upper-bound estimate from the element count.
+ */
 CCMAP_INLINE int ccmap_height(const ccmap_t *m) CCMAP_NOEXCEPT {
   if (!m || !ccmap_size(m)) return 0;
 #ifndef NDEBUG

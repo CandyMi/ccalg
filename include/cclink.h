@@ -105,16 +105,29 @@ CCLINK_INLINE cclink_node_t *_cclink_prev(const cclink_t *l,
 
 /* ── lifecycle ────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Initialize an empty singly-linked list.
+ * @param l  List to initialize (NULL is a no-op).
+ */
 CCLINK_INLINE void cclink_init(cclink_t *l) CCLINK_NOEXCEPT {
   if (!l) return;
   l->head = l->tail = NULL;
   l->size = 0;
 }
 
+/**
+ * @brief Reset the list to empty without freeing node memory.
+ * @param l  List to clear (NULL is a no-op; caller owns node memory).
+ */
 CCLINK_INLINE void cclink_clear(cclink_t *l) CCLINK_NOEXCEPT { cclink_init(l); }
 
 /* ── push (O(1) at head) ──────────────────────────────────────────────── */
 
+/**
+ * @brief Insert a node at the front of the list in O(1).
+ * @param l  Target list.
+ * @param n  Node to insert (caller owns its memory); NULL is a no-op.
+ */
 CCLINK_INLINE void cclink_push(cclink_t *l, cclink_node_t *n) CCLINK_NOEXCEPT {
   if (cclink_unlikely(!l || !n)) return;
   n->next = l->head;
@@ -125,6 +138,11 @@ CCLINK_INLINE void cclink_push(cclink_t *l, cclink_node_t *n) CCLINK_NOEXCEPT {
 
 /* ── push_back (O(1)) ────────────────────────────────────────────────── */
 
+/**
+ * @brief Insert a node at the back of the list in O(1).
+ * @param l  Target list.
+ * @param n  Node to insert (caller owns its memory); NULL is a no-op.
+ */
 CCLINK_INLINE void cclink_push_back(cclink_t *l, cclink_node_t *n) CCLINK_NOEXCEPT {
   if (cclink_unlikely(!l || !n)) return;
   n->next = NULL;
@@ -135,6 +153,11 @@ CCLINK_INLINE void cclink_push_back(cclink_t *l, cclink_node_t *n) CCLINK_NOEXCE
 
 /* ── remove (O(n)) ────────────────────────────────────────────────────── */
 
+/**
+ * @brief Remove a node from the list in O(n) without freeing memory.
+ * @param l  Target list.
+ * @param n  Node to find and remove; NULL or not-in-list is a no-op.
+ */
 CCLINK_INLINE void cclink_remove(cclink_t *l, cclink_node_t *n) CCLINK_NOEXCEPT {
   if (cclink_unlikely(!l || !n)) return;
   cclink_node_t *prev = _cclink_prev(l, n);
@@ -142,7 +165,11 @@ CCLINK_INLINE void cclink_remove(cclink_t *l, cclink_node_t *n) CCLINK_NOEXCEPT 
   _cclink_unlink(l, prev, n);
 }
 
-/* remove and return head (O(1)).  Returns NULL if list is empty. */
+/**
+ * @brief Remove and return the first node in O(1).
+ * @param l  Target list.
+ * @return Removed head node, or NULL if the list is empty or NULL.
+ */
 CCLINK_INLINE cclink_node_t *cclink_pop_front(cclink_t *l) CCLINK_NOEXCEPT {
   if (cclink_unlikely(!l || !l->head)) return NULL;
   cclink_node_t *n = l->head;
@@ -152,33 +179,73 @@ CCLINK_INLINE cclink_node_t *cclink_pop_front(cclink_t *l) CCLINK_NOEXCEPT {
 
 /* ── iteration ────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Return the first node in the list.
+ * @param l  List to inspect.
+ * @return Head node, or NULL if the list is empty or NULL.
+ */
 CCLINK_INLINE cclink_node_t *cclink_begin(const cclink_t *l) CCLINK_NOEXCEPT {
   return l ? l->head : NULL;
 }
+/**
+ * @brief Return the end sentinel.
+ * @param l  List (ignored; may be NULL).
+ * @return Always NULL.
+ */
 CCLINK_INLINE cclink_node_t *cclink_end(const cclink_t *l) CCLINK_NOEXCEPT {
   (void)l; return NULL;
 }
+/**
+ * @brief Return the next node in the list.
+ * @param n  Current node.
+ * @return Next node, or NULL if n is NULL or is the last node.
+ */
 CCLINK_INLINE cclink_node_t *cclink_next(const cclink_node_t *n) CCLINK_NOEXCEPT {
   return n ? n->next : NULL;
 }
+/**
+ * @brief Return the first node in the list (alias of cclink_begin).
+ * @param l  List to inspect.
+ * @return Head node, or NULL if the list is empty or NULL.
+ */
 CCLINK_INLINE cclink_node_t *cclink_front(const cclink_t *l) CCLINK_NOEXCEPT {
   return cclink_begin(l);
 }
+/**
+ * @brief Return the last node in the list.
+ * @param l  List to inspect.
+ * @return Tail node, or NULL if the list is empty or NULL.
+ */
 CCLINK_INLINE cclink_node_t *cclink_back(const cclink_t *l) CCLINK_NOEXCEPT {
   return l ? l->tail : NULL;
 }
 
 /* ── query ────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Return the number of nodes in the list.
+ * @param l  List to inspect.
+ * @return Node count, or 0 if l is NULL.
+ */
 CCLINK_INLINE size_t cclink_size(const cclink_t *l) CCLINK_NOEXCEPT {
   return l ? l->size : 0;
 }
+/**
+ * @brief Test whether the list is empty.
+ * @param l  List to inspect.
+ * @return true if the list is empty or NULL, false otherwise.
+ */
 CCLINK_INLINE bool cclink_empty(const cclink_t *l) CCLINK_NOEXCEPT {
   return !l || cclink_size(l) == 0;
 }
 
 /* ── debug ────────────────────────────────────────────────────────────── */
 
+/**
+ * @brief Detect whether the list contains a cycle (Floyd's algorithm).
+ * @param l  List to inspect.
+ * @return true if a cycle is found, false otherwise (NULL/empty is false).
+ */
 CCLINK_INLINE bool cclink_has_cycle(const cclink_t *l) CCLINK_NOEXCEPT {
   if (!l || !cclink_begin(l)) return false;
   const cclink_node_t *slow = cclink_begin(l);
@@ -200,6 +267,12 @@ typedef enum {
   CCLINK_ERRMAX     = 4,
 } cclink_ecode_t;
 
+/**
+ * @brief Verify the singly-linked list invariants.
+ * @param l  List to verify (NULL is an error).
+ * @return CCLINK_NOERROR on success, or the first violated error code:
+ *         CCLINK_ISNULL, CCLINK_HASCYCLE, or CCLINK_SIZEERROR.
+ */
 CCLINK_INLINE cclink_ecode_t cclink_verify(const cclink_t *l) CCLINK_NOEXCEPT {
   if (!l)                    return CCLINK_ISNULL;
   if (cclink_has_cycle(l))   return CCLINK_HASCYCLE;
@@ -224,6 +297,11 @@ static const cclink_error_t cclink_errors[] = {
   {CCLINK_SIZEERROR, "size != actual count."},
 };
 
+/**
+ * @brief Look up the descriptive error record for an error code.
+ * @param code  Error code to translate.
+ * @return Pointer to the static error record, or NULL for an invalid code.
+ */
 CCLINK_INLINE const cclink_error_t *cclink_get_error(cclink_ecode_t code) CCLINK_NOEXCEPT {
   int idx = (int)code + 1;  /* CCLINK_UNKNOWN = -1 → index 0 */
   if (idx < 0 || (size_t)idx >= sizeof(cclink_errors) / sizeof(cclink_errors[0]))

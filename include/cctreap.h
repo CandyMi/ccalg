@@ -271,6 +271,11 @@ CCTREAP_INLINE void _tp_del_fix(cctreap_t *m, cctreap_node_t *z) {
 
 /* ── public API ───────────────────────────────────────────────────────── */
 
+/**
+ * @brief Initialize an empty treap.
+ * @param m        Map to initialize (NULL is a no-op).
+ * @param key_cmp  Key comparison callback; ignored if CCTREAP_COMPARE is defined.
+ */
 CCTREAP_INLINE void cctreap_init(cctreap_t *m, cctreap_cmp_t key_cmp) CCTREAP_NOEXCEPT {
   if (cctreap_unlikely(!m)) return;
   m->root      = NULL;
@@ -285,6 +290,14 @@ CCTREAP_INLINE void cctreap_init(cctreap_t *m, cctreap_cmp_t key_cmp) CCTREAP_NO
   CCTREAP_RAND_INIT(m, (uint64_t)(uintptr_t)m);
 }
 
+/**
+ * @brief Insert a node into the treap.
+ * @param m     Target treap.
+ * @param node  Node to insert; priority is generated internally.
+ * @param out   Optional output: on success receives @p node; on a duplicate
+ *              key receives the existing node; may be NULL.
+ * @return 0 on success, -1 on duplicate key or invalid argument.
+ */
 CCTREAP_INLINE int cctreap_insert(cctreap_t *m, cctreap_node_t *node, cctreap_node_t **out) CCTREAP_NOEXCEPT {
   if (cctreap_unlikely(!m || !node)) return -1;
   node->child[CCTREAP_LEFT] = node->child[CCTREAP_RIGHT] = NULL;
@@ -344,6 +357,12 @@ CCTREAP_INLINE int cctreap_insert(cctreap_t *m, cctreap_node_t *node, cctreap_no
   return 0;
 }
 
+/**
+ * @brief Find a node whose key equals the probe.
+ * @param m      Treap to search.
+ * @param probe  Node carrying the key to look up.
+ * @return Matching node pointer, or NULL if not found or arguments are NULL.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_find(cctreap_t *m, const cctreap_node_t *probe) CCTREAP_NOEXCEPT {
   if (cctreap_unlikely(!m || !probe)) return NULL;
   cctreap_node_t *x = m->root;
@@ -360,6 +379,12 @@ CCTREAP_INLINE cctreap_node_t *cctreap_find(cctreap_t *m, const cctreap_node_t *
   return NULL;
 }
 
+/**
+ * @brief Remove a node from the treap.
+ * @param m  Target treap.
+ * @param z  Node to remove (caller retains ownership of its memory);
+ *           NULL is a no-op.
+ */
 CCTREAP_INLINE void cctreap_erase(cctreap_t *m, cctreap_node_t *z) CCTREAP_NOEXCEPT {
   if (cctreap_unlikely(!m || !z)) return;
   int is_first = (z == m->first);
@@ -381,6 +406,12 @@ CCTREAP_INLINE void cctreap_erase(cctreap_t *m, cctreap_node_t *z) CCTREAP_NOEXC
   m->size--;
 }
 
+/**
+ * @brief Return the k-th smallest node (0-indexed order statistic).
+ * @param m  Treap to inspect.
+ * @param k  Zero-based rank (0 is the minimum-key node).
+ * @return Node at rank k, or NULL if k is out of range or m is NULL.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_kth(cctreap_t *m, size_t k) CCTREAP_NOEXCEPT {
   if (cctreap_unlikely(!m || !m->root || k >= m->size)) return NULL;
   cctreap_node_t *x = m->root;
@@ -393,6 +424,12 @@ CCTREAP_INLINE cctreap_node_t *cctreap_kth(cctreap_t *m, size_t k) CCTREAP_NOEXC
   return NULL;
 }
 
+/**
+ * @brief Return the zero-based rank of a key (number of keys smaller than it).
+ * @param m      Treap to inspect.
+ * @param probe  Node carrying the key to rank.
+ * @return Rank in [0, size), or -1 if the key is not present or arguments are invalid.
+ */
 CCTREAP_INLINE int64_t cctreap_rank(cctreap_t *m, const cctreap_node_t *probe) CCTREAP_NOEXCEPT {
   if (cctreap_unlikely(!m || !probe || !m->root)) return -1;
   cctreap_node_t *x = m->root;
@@ -410,12 +447,42 @@ CCTREAP_INLINE int64_t cctreap_rank(cctreap_t *m, const cctreap_node_t *probe) C
   return -1;
 }
 
+/**
+ * @brief Return the minimum-key node (cached for O(1) access).
+ * @param m  Treap to inspect.
+ * @return Minimum node, or NULL if the map is empty or NULL.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_first(cctreap_t *m) CCTREAP_NOEXCEPT  { return m ? m->first  : NULL; }
+/**
+ * @brief Return the minimum-key node (alias of cctreap_first).
+ * @param m  Treap to inspect.
+ * @return Minimum node, or NULL if the map is empty or NULL.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_begin(cctreap_t *m) CCTREAP_NOEXCEPT  { return m ? m->first  : NULL; }
+/**
+ * @brief Return the end sentinel.
+ * @param m  Treap (ignored; may be NULL).
+ * @return Always NULL.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_end(cctreap_t *m) CCTREAP_NOEXCEPT    { (void)m; return NULL; }
+/**
+ * @brief Return the maximum-key node (cached for O(1) access).
+ * @param m  Treap to inspect.
+ * @return Maximum node, or NULL if the map is empty or NULL.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_last(cctreap_t *m) CCTREAP_NOEXCEPT   { return m ? m->last   : NULL; }
+/**
+ * @brief Return the maximum-key node (alias of cctreap_last).
+ * @param m  Treap to inspect.
+ * @return Maximum node, or NULL if the map is empty or NULL.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_rbegin(cctreap_t *m) CCTREAP_NOEXCEPT { return m ? m->last   : NULL; }
 
+/**
+ * @brief Return the in-order successor of a node.
+ * @param x  Node to step from.
+ * @return Next node, or NULL if x is NULL or is the last node.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_next(cctreap_node_t *x) CCTREAP_NOEXCEPT {
   if (!x) return NULL;
   if (x->child[CCTREAP_RIGHT]) return _tp_min(x->child[CCTREAP_RIGHT]);
@@ -427,6 +494,11 @@ CCTREAP_INLINE cctreap_node_t *cctreap_next(cctreap_node_t *x) CCTREAP_NOEXCEPT 
   return p;
 }
 
+/**
+ * @brief Return the in-order predecessor of a node.
+ * @param x  Node to step from.
+ * @return Previous node, or NULL if x is NULL or is the first node.
+ */
 CCTREAP_INLINE cctreap_node_t *cctreap_prev(cctreap_node_t *x) CCTREAP_NOEXCEPT {
   if (!x) return NULL;
   if (x->child[CCTREAP_LEFT]) { x = x->child[CCTREAP_LEFT]; while (x->child[CCTREAP_RIGHT]) { CCTREAP_PREFETCH_R(x->child[CCTREAP_RIGHT]); x = x->child[CCTREAP_RIGHT]; } return x; }
@@ -438,7 +510,16 @@ CCTREAP_INLINE cctreap_node_t *cctreap_prev(cctreap_node_t *x) CCTREAP_NOEXCEPT 
   return p;
 }
 
+/**
+ * @brief Return the number of nodes in the treap.
+ * @param m  Treap to inspect.
+ * @return Node count, or 0 if m is NULL.
+ */
 CCTREAP_INLINE size_t cctreap_size(const cctreap_t *m) CCTREAP_NOEXCEPT { return m ? m->size : 0; }
+/**
+ * @brief Remove all nodes from the treap without freeing node memory.
+ * @param m  Treap to clear (NULL is a no-op; caller owns node memory).
+ */
 CCTREAP_INLINE void cctreap_clear(cctreap_t *m) CCTREAP_NOEXCEPT {
   if (m) { m->root = NULL; m->first = NULL; m->last = NULL; m->size = 0; }
 }
@@ -453,6 +534,13 @@ static int _tp_height(const cctreap_node_t *n) {
 }
 #endif
 
+/**
+ * @brief Return the tree height.
+ * @param m  Treap to inspect.
+ * @return Tree height; 0 for an empty map. Debug builds (NDEBUG undefined)
+ *         traverse the tree for the exact height; release builds return an
+ *         O(1) upper-bound estimate from the element count.
+ */
 CCTREAP_INLINE int cctreap_height(const cctreap_t *m) CCTREAP_NOEXCEPT {
   if (!m || !cctreap_size(m)) return 0;
 #ifndef NDEBUG

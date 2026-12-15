@@ -203,6 +203,22 @@ CCHASHMAP_INLINE void cchashmap_clear(cchashmap_t *m) CCHASHMAP_NOEXCEPT {
   m->size = 0;
 }
 
+/* ── internal: lookup ─────────────────────────────────────────────────── */
+
+CCHASHMAP_INLINE cchashmap_node_t *_cchashmap_lookup(cchashmap_t *m,
+    const cchashmap_node_t *probe, uint64_t hash) CCHASHMAP_NOEXCEPT {
+#ifndef CCHASHMAP_HASH
+  cchashmap_equal_t equal_fn = m->equal_fn;
+#endif
+  cchashmap_node_t *cur = m->buckets[hash & (m->cap - 1)];
+  while (cur) {
+    if (hash == cur->hash && CCHASHMAP_EQUAL_CALL(probe, cur))
+      return cur;
+    cur = cur->next;
+  }
+  return NULL;
+}
+
 /* ── insert ───────────────────────────────────────────────────────────── */
 
 #define cchashmap_insert(m, n, o) cchashmap_set((m), (n), (o))
@@ -214,17 +230,13 @@ CCHASHMAP_INLINE bool cchashmap_set(cchashmap_t *m, cchashmap_node_t *node,
   }
 #ifndef CCHASHMAP_HASH
   cchashmap_hash_t   hash_fn  = m->hash_fn;
-  cchashmap_equal_t  equal_fn = m->equal_fn;
 #endif
   node->hash = CCHASHMAP_HASH_CALL(node, m->seed);
   size_t idx  = node->hash & (m->cap - 1);
-  cchashmap_node_t *cur = m->buckets[idx];
-  while (cur) {
-    if (node->hash == cur->hash && CCHASHMAP_EQUAL_CALL(node, cur)) {
-      if (old) *old = cur;
-      return false;
-    }
-    cur = cur->next;
+  cchashmap_node_t *dup = _cchashmap_lookup(m, node, node->hash);
+  if (dup) {
+    if (old) *old = dup;
+    return false;
   }
   node->next = m->buckets[idx];
   m->buckets[idx] = node;
@@ -244,19 +256,10 @@ CCHASHMAP_INLINE cchashmap_node_t *cchashmap_get(cchashmap_t *m,
   if (cchashmap_unlikely(!m || !probe || !m->buckets))
     return NULL;
 #ifndef CCHASHMAP_HASH
-  cchashmap_hash_t   hash_fn  = m->hash_fn;
-  cchashmap_equal_t  equal_fn = m->equal_fn;
+  cchashmap_hash_t hash_fn = m->hash_fn;
 #endif
   /* Compute hash locally — never modify the probe node. */
-  uint64_t h = CCHASHMAP_HASH_CALL(probe, m->seed);
-  size_t idx = h & (m->cap - 1);
-  cchashmap_node_t *cur = m->buckets[idx];
-  while (cur) {
-    if (h == cur->hash && CCHASHMAP_EQUAL_CALL(probe, cur))
-      return cur;
-    cur = cur->next;
-  }
-  return NULL;
+  return _cchashmap_lookup(m, probe, CCHASHMAP_HASH_CALL(probe, m->seed));
 }
 
 /* ── erase ────────────────────────────────────────────────────────────── */

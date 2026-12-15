@@ -652,6 +652,7 @@ typedef struct ccflatmap {
 | `CCFLATMAP_NODE_T` | 元素类型 | `ccflatmap_node_t` |
 | `CCFLATMAP_REALLOC` / `MALLOC` / `FREE` | 分配器 | `realloc` / `free` |
 | `CCFLATMAP_DEFAULT_CAP` | 初始容量 | `8` |
+| `CCFLATMAP_PREFETCH` | 无分支二分查找的双候选读预取（`0` 关闭，默认 `1` 开启） | `1` |
 
 ### 生命周期
 

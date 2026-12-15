@@ -86,6 +86,43 @@
   #define CCFLATMAP_DEFAULT_CAP 8
 #endif
 
+/* ── prefetch (enabled by default, multi-platform/arch) ───────────────── */
+/* The branchless binary search prefetches the next level's two candidate
+** slots to keep memory-level parallelism on large arrays.
+** Define CCFLATMAP_PREFETCH 0 before #include to disable.
+**
+** Architecture coverage:
+**   GCC/Clang (all arches):   __builtin_prefetch
+**   MSVC    x86/x64:          _mm_prefetch  (requires <xmmintrin.h>)
+**   MSVC    ARM64/ARM:        __prefetch    (requires <intrin.h>)
+**   Other / disabled:         no-op
+**
+** locality: 1 = L2/L3 (avoid L1 pollution).  0=L1+L2+L3, 3=non-temporal. */
+#ifndef CCFLATMAP_PREFETCH
+  #define CCFLATMAP_PREFETCH 1
+#endif
+#if CCFLATMAP_PREFETCH
+  #if defined(__GNUC__) || defined(__clang__)
+    #define CCFLATMAP_PREFETCH_R(addr)  __builtin_prefetch((addr), 0, 1)
+  #elif defined(_MSC_VER)
+    #if defined(_M_X64) || defined(_M_IX86)
+      #ifndef __XMMINTRIN_H
+        #include <xmmintrin.h>
+      #endif
+      #define CCFLATMAP_PREFETCH_R(addr)  _mm_prefetch((const char *)(addr), _MM_HINT_T1)
+    #elif defined(_M_ARM64) || defined(_M_ARM)
+      #include <intrin.h>
+      #define CCFLATMAP_PREFETCH_R(addr)  __prefetch((const void *)(addr))
+    #else
+      #define CCFLATMAP_PREFETCH_R(addr)  ((void)(addr))
+    #endif
+  #else
+    #define CCFLATMAP_PREFETCH_R(addr)  ((void)(addr))
+  #endif
+#else
+  #define CCFLATMAP_PREFETCH_R(addr)  ((void)(addr))
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -124,9 +161,11 @@ typedef struct ccflatmap {
 
 /* Returns the first index where buckets[pos] >= probe.
 ** Caller checks for exact match with CMP(probe, &buckets[pos]) == 0. */
-/* Branchless binary search — compiler emits cmov instead of unpredictable
-** branches.  The ternary `gt ? x : y` pattern is recognized by clang/gcc
-** at -O2 and converted to conditional-move instructions. */
+/* Branchless binary search — `cmp > 0` becomes a 0/full mask via integer
+** arithmetic, so the index/size updates contain no data-dependent branch.
+** The only branch left is the loop exit, which depends solely on len.
+** The next level's two candidate slots are prefetched before the compare
+** (CCFLATMAP_PREFETCH_R, on by default) to keep memory-level parallelism. */
 CCFLATMAP_INLINE size_t
 _ccflatmap_lower_bound(const ccflatmap_t *m,
                        const CCFLATMAP_NODE_T *probe) {
@@ -136,11 +175,20 @@ _ccflatmap_lower_bound(const ccflatmap_t *m,
   ccflatmap_cmp_t cmp_fn = m->cmp;
 #endif
   while (n > 0) {
-    size_t half = n / 2;
-    size_t mid = lo + half;
-    int gt = CCFLATMAP_CMP(probe, &b[mid]) > 0;
-    lo = gt ? (mid + 1) : lo;
-    n  = gt ? (n - half - 1) : half;
+    size_t half = n >> 1;
+    size_t mid  = lo + half;
+    size_t gt, mask;
+#if CCFLATMAP_PREFETCH
+    if (n >= 4) {
+      size_t nh = n - half - 1;
+      CCFLATMAP_PREFETCH_R(&b[lo + (half >> 1)]);
+      CCFLATMAP_PREFETCH_R(&b[mid + 1 + (nh >> 1)]);
+    }
+#endif
+    gt   = (size_t)(CCFLATMAP_CMP(probe, &b[mid]) > 0);
+    mask = (size_t)0 - gt;                   /* 0 or all-ones */
+    lo += (half + 1) & mask;                 /* gt ? mid + 1 : lo */
+    n   = half + (mask & ((n & 1) - 1));     /* gt ? n - half - 1 : half */
   }
   return lo;
 }
@@ -571,5 +619,6 @@ ccflatmap_sort(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
 /* ── internal implementation macros (must not leak into user TUs) ─────── */
 
 #undef CCFLATMAP_CMP
+#undef CCFLATMAP_PREFETCH_R
 
 #endif /* CCFLATMAP_H */

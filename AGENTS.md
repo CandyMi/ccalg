@@ -216,6 +216,8 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
 ### ccflatmap — Sorted-Array Map
 - Value-based sorted array.  Bulk: `push_back`×N + `sort`, or `erase_unordered`×N + `sort`.
 - Internal QS: Hoare, median-of-3, insertion sort ≤16.
+- Branchless binary search (`_ccflatmap_lower_bound`) with double-candidate
+  read prefetch; on by default, define `CCFLATMAP_PREFETCH 0` to disable.
 
 ### cctreap — Treap
 - BST(key) + max-heap(priority).  Node 40B.  Priority via internal xorshift64.

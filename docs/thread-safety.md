@@ -16,6 +16,7 @@
 | `ccvector` | 元素数组 | 6 | 7 | N 路† | 1 路 | **† 读锁期间指针有效；写锁 resize 后指针全部失效** |
 | `ccflatmap` | 元素数组 | 10 | 10 | N 路† | 1 路 | **† 同 ccvector——二分查找结果在写锁 resize 后悬空** |
 | `cctreap` | 无 | 12 | 3 | N 路 | 1 路 | 只读安全，kth/rank 遍历 size 字段不修改状态 |
+| `ccskiplist` | 无 | 11 | 3 | N 路 | 1 路 | 只读安全；单向迭代（无 prev/rbegin） |
 
 ---
 
@@ -224,6 +225,32 @@
 | `cctreap_init` | — | — | 初始化调用，通常在锁创建之前 |
 
 > **并行度总结**：所有读操作（包括 kth/rank）可完全并发（N 路），写操作串行化。kth/rank 不修改节点 `size` 字段——仅读取。适合需要频繁排名的读多写少场景。
+
+---
+
+## ccskiplist — 侵入式跳表
+
+**无内部分配**。跳表结构修改仅发生于 insert/erase。节点 `level` 与各层 `forward[]` 由容器管理。
+
+| 操作 | 锁类型 | 并行度 | 备注 |
+| --- | --- | --- | --- |
+| `ccskiplist_find` | 读锁 | N 路 | 只读遍历各层，不修改任何字段 |
+| `ccskiplist_lower_bound` | 读锁 | N 路 | 只读遍历，返回最小 key ≥ probe 的节点 |
+| `ccskiplist_upper_bound` | 读锁 | N 路 | 只读遍历，返回最小 key > probe 的节点 |
+| `ccskiplist_begin` | 读锁 | N 路 | 返回 `head.forward[0]`（最小节点） |
+| `ccskiplist_first` | 读锁 | N 路 | `begin` 的同义词 |
+| `ccskiplist_end` | 读锁 | N 路 | 总是返回 `NULL` |
+| `ccskiplist_last` | 读锁 | N 路 | 返回 `tail[0]`（最大节点） |
+| `ccskiplist_next` | 读锁 | N 路 | 只读 `node->forward[0]` |
+| `ccskiplist_size` | 读锁 | N 路 | 原子读取 `size` 字段 |
+| `ccskiplist_empty` | 读锁 | N 路 | 只读 `size` 字段 |
+| `ccskiplist_height` | 读锁 | N 路 | 读取显式 `level` 字段，O(1) |
+| `ccskiplist_insert` | 写锁 | 1 路 | 修改各层链表 + `size`/`level` + 可能更新 `tail[]` |
+| `ccskiplist_erase` | 写锁 | 1 路 | 按 key 下降找前驱 + 修改各层链表 + `tail[]`/`level` |
+| `ccskiplist_clear` | 写锁 | 1 路 | 重置 head/tail/size/level |
+| `ccskiplist_init` / `ccskiplist_init_seed` | — | — | 初始化调用，通常在锁创建之前 |
+
+> **并行度总结**：所有读操作可完全并发（N 路），写操作串行化。跳表不支持反向迭代，无 `prev`/`rbegin`。适合需要 `lower_bound`/`upper_bound`、极值快速插入和简单结构的读多写少场景。
 
 ---
 

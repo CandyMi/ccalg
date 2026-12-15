@@ -544,6 +544,52 @@ graph TD
 
 ---
 
+## ccskiplist — 跳表 (Skip List)
+
+跳表用多层有序前向链表实现有序映射：第 0 层包含全部节点，层 i+1 的节点以概率 p 从层 i 的节点中提升。查找从最高层开始，在当前层水平前进后下降到下一层，期望 O(log n)。
+
+### 使用场景
+
+| 场景 | 说明 |
+| --- | --- |
+| **范围查询** | `lower_bound` / `upper_bound` 沿层下降直接定位，无需先查找再步进 |
+| **有序写入** | 升序/降序插入命中首尾边界快路径（O(level)，无 descent） |
+| **简单有序映射** | 无旋转/着色操作，结构直观，前向遍历 `next()` 为 O(1) 最坏 |
+
+### 数据结构
+
+| 组成 | 说明 |
+| --- | --- |
+| `ccskiplist_node_t` | `forward[CCSKIPLIST_MAX_LEVEL]` + `uint8_t level`（容器管理） |
+| `head` | 容器内嵌哨兵节点，`head.forward[i]` 为第 i 层首节点 |
+| `tail[]` | 每层最右节点缓存；`first = head.forward[0]`，`last = tail[0]` |
+| 默认参数 | `MAX_LEVEL=16`、`P_SHIFT=2`（p=1/4），节点 136 B（64-bit） |
+
+层级在插入时由内部 SplitMix64 生成：从 level 1 开始，每步以概率 p 提升一层，直到达到 `CCSKIPLIST_MAX_LEVEL`。可通过 `CCSKIPLIST_RAND_T` / `CCSKIPLIST_RAND_INIT` / `CCSKIPLIST_RAND_NEXT` 替换随机源，或用 `ccskiplist_init_seed()` 指定种子。
+
+### 操作流程
+
+**查找 / 边界查询：** 从最高层开始，在当前层沿 `forward[i]` 前进直到下一节点 key 大于目标，然后下降到下一层；重复至第 0 层。`lower_bound` / `upper_bound` 复用同一下降过程，分别返回最小 `>= probe` / `> probe` 节点。
+
+**插入：** 先检查最小/最大边界：新 key 小于当前最小或大于当前最大时直接用 `head` / `tail[]` 连接各层（O(level)，无需 descent）；否则下降记录每层前驱 `update[]`，发现重复 key 返回 `-1`，否则生成新层级并逐层接链。
+
+**删除：** 跳表节点没有 parent/prev 指针，`erase` 从 head 按 key 下降定位前驱，仅当找到的节点指针与传入节点一致时逐层摘链，并维护 `tail[]` 与最高层数。
+
+### 与 ccmap / cctreap 对比
+
+| 特性 | ccmap (红黑树) | cctreap (treap) | ccskiplist (跳表) |
+| --- | --- | --- | --- |
+| 平衡机制 | 确定性着色 + 旋转 | 随机 priority + 旋转 | 随机层级 + 多层前向链表 |
+| 查找 / 插入 / 删除 | O(log n) 最坏 | O(log n) 期望 | O(log n) 期望 |
+| 节点大小 (64-bit) | 24 B | 40 B | 136 B（默认 16 层） |
+| 极值插入 | BST 快路径 | BST 快路径 | O(level) 首尾快路径 |
+| 迭代 | 双向 O(1) 均摊 | 双向 O(1) 均摊 | 前向 O(1) 最坏（无 prev） |
+| 范围查询 | 不支持 | 不支持 | `lower_bound` / `upper_bound` |
+| 顺序统计 | 不支持 | `kth` / `rank` | 不支持 |
+| 高度 | Debug 实测 / Release 估计 | 同左 | O(1) 实际层数 |
+
+---
+
 ## 零开销回调
 
 所有支持比较/哈希的容器均提供两种分发模式：

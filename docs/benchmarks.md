@@ -159,6 +159,29 @@
 >
 > **rank**：STL `std::distance(begin, it)` 每次 O(n)。treap 下降时累加左子树大小，每次 O(log n)。
 
+## ccskiplist vs ccmap vs cctreap vs `std::map` — 100K
+
+> 默认配置：`CCSKIPLIST_MAX_LEVEL=16`、`CCSKIPLIST_P_SHIFT=2`（p=1/4），节点 136 B（64-bit）。
+
+| 操作 | ccmap | cctreap | ccskiplist | `std::map` |
+| --- | --- | --- | --- | --- |
+| 升序插入 | 1.92 ms | 5.70 ms | 2.02 ms | 11.16 ms |
+| 降序插入 | 1.97 ms | 4.87 ms | 2.02 ms | 11.20 ms |
+| 随机插入 | 26.26 ms | 50.82 ms | 55.92 ms | 36.62 ms |
+| find 命中 | 26.35 ms | 29.37 ms | 62.74 ms | 35.10 ms |
+| find 越界未命中 | 17.99 ms | 4.41 ms | **1.38 ms** | 20.35 ms |
+| lower_bound | — | — | 48.07 ms | 38.30 ms |
+| 顺序遍历 | 0.69 ms | 2.16 ms | 2.10 ms | 1.46 ms |
+| 随机顺序全删除 | 5.02 ms | 31.13 ms | 64.13 ms | 79.24 ms |
+
+> **升序/降序插入**：跳表命中首尾节点缓存快路径（O(level)），与 ccmap 同量级，快于 `std::map`。
+>
+> **find 命中**：跳表比较次数约为红黑树的 2.1×（默认 p=1/4，实测高度 9），且固定层级节点内存足迹更大，因此慢于 ccmap/cctreap。
+>
+> **越界未命中**：边界快路径直接命中 `first`/`last` 判定，O(1) 返回，四者中最快。
+>
+> **删除**：跳表无 parent/prev 指针，`erase` 需先按 key descent 找各层前驱；ccmap/cctreap 直接使用节点指针做局部修复，因此全删除耗时更高。
+
 ## 构建与运行
 
 ```bash

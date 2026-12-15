@@ -23,6 +23,7 @@ Macro-hygienic: internal implementation macros are `#undef`-ed at the end of eac
 | `ccvector` | [`include/ccvector.h`](include/ccvector.h) | Dynamic array | Yes |
 | `ccflatmap` | [`include/ccflatmap.h`](include/ccflatmap.h) | Sorted-array map (flat map) | Yes |
 | `cctreap` | [`include/cctreap.h`](include/cctreap.h) | Intrusive treap (order statistics) | No |
+| `ccskiplist` | [`include/ccskiplist.h`](include/ccskiplist.h) | Intrusive skip list (ordered map, range queries) | No |
 | `ccrandom` | [`include/ccrandom.h`](include/ccrandom.h) | PRNG (Xoroshiro128** / Xoshiro256** / Xoshiro512**) | No |
 | `ccunicode` | [`include/ccunicode.h`](include/ccunicode.h) | UTF-8 ↔ UCS-4 codec | No |
 | `ccshuffle` | [`include/ccshuffle.h`](include/ccshuffle.h) | Fisher-Yates shuffle | No |

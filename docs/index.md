@@ -33,8 +33,9 @@
 | `ccvector` | 动态数组 | O(1) 均摊 | O(1) 随机 | O(1) 尾部 | O(n) |
 | `ccflatmap` | 排序数组映射 | O(n) | O(log n) 二分 | O(n) | O(n) 有序 |
 | `cctreap` | Treap (树堆) | O(log n) 期望 | O(log n) 期望 | O(log n) 期望 | O(n) 有序 |
+| `ccskiplist` | 跳表 | O(log n) 期望 | O(log n) 期望 | O(log n) 期望 | O(n) 有序 |
 
-> `cctreap` 额外支持 O(log n) 的 `kth`（第 k 小）和 `rank`（排名查询）操作。均摊复杂度基于默认配置（ccmap 红黑树保证最坏 O(log n)，cchashmap 负载因子 ≤1.25 保证均摊 O(1)）。
+> `cctreap` 额外支持 O(log n) 的 `kth`（第 k 小）和 `rank`（排名查询）操作；`ccskiplist` 额外支持 `lower_bound` / `upper_bound` 范围查询。均摊复杂度基于默认配置（ccmap 红黑树保证最坏 O(log n)，cchashmap 负载因子 ≤1.25 保证均摊 O(1)）。
 
 ## 3. 工具
 

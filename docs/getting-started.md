@@ -1,6 +1,6 @@
 # 快速开始
 
-> 每个容器 5 分钟上手，完整可编译示例。按 ccmap → cctreap 顺序排列。
+> 每个容器 5 分钟上手，完整可编译示例。按 ccmap → cctreap → ccskiplist 顺序排列。
 
 ## 1. 引入头文件
 
@@ -298,7 +298,41 @@ int main() {
 }
 ```
 
-## 9. ccvector — 动态数组
+## 9. ccskiplist — 跳表（有序映射）
+
+```c
+#include <stdio.h>
+#include "ccskiplist.h"
+
+struct entry { int key; ccskiplist_node_t node; };
+
+static int64_t key_cmp(const ccskiplist_node_t *a, const ccskiplist_node_t *b) {
+    return (int64_t)CCSKIPLIST_CONTAINER(a, struct entry, node)->key
+         - (int64_t)CCSKIPLIST_CONTAINER(b, struct entry, node)->key;
+}
+
+int main() {
+    ccskiplist_t m; ccskiplist_init(&m, key_cmp);
+
+    struct entry e[4] = {{10}, {20}, {30}, {40}};
+    for (int i = 0; i < 4; i++)
+        ccskiplist_insert(&m, &e[i].node, NULL);
+
+    /* 范围查询：第一个 key >= 25 的节点 */
+    struct entry probe = { .key = 25 };
+    ccskiplist_node_t *lb = ccskiplist_lower_bound(&m, &probe.node);
+    printf("lower_bound(25) = %d\n", CCSKIPLIST_CONTAINER(lb, struct entry, node)->key); /* 30 */
+
+    /* 前向有序遍历（单向结构，无 prev/rbegin） */
+    for (ccskiplist_node_t *n = ccskiplist_begin(&m); n; n = ccskiplist_next(n))
+        printf("%d\n", CCSKIPLIST_CONTAINER(n, struct entry, node)->key);
+
+    ccskiplist_erase(&m, &e[1].node);  /* 删除 key=20 */
+    return 0;
+}
+```
+
+## 10. ccvector — 动态数组
 
 ```c
 #include <stdio.h>
@@ -331,7 +365,7 @@ struct point { float x, y; };
 /* 现在 ccvector 存储 struct point 值 */
 ```
 
-## 10. ccunicode — UTF-8 编解码
+## 11. ccunicode — UTF-8 编解码
 
 ```c
 #include <stdio.h>
@@ -387,7 +421,7 @@ int main() {
 }
 ```
 
-## 11. 构建与测试
+## 12. 构建与测试
 
 ```bash
 # CMake 一键构建 + 测试

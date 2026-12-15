@@ -810,6 +810,116 @@ int cctreap_height(const cctreap_t *m);
 
 ---
 
+## ccskiplist — 侵入式跳表
+
+头文件: [`include/ccskiplist.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccskiplist.h)
+
+有序映射，基于跳表（多层前向链表）。侵入式零内部节点分配；节点层级由容器在插入时随机生成（SplitMix64），默认 `CCSKIPLIST_MAX_LEVEL=16`、`CCSKIPLIST_P_SHIFT=2`（p=1/4），节点 136 字节（64-bit）。
+
+### 类型
+
+```c
+typedef struct ccskiplist_node {
+    struct ccskiplist_node *forward[CCSKIPLIST_MAX_LEVEL];  // [0] 为第 0 层后继
+    uint8_t                 level;                          // 容器管理
+} ccskiplist_node_t;
+
+typedef int64_t (*ccskiplist_cmp_t)(const ccskiplist_node_t *a,
+                                    const ccskiplist_node_t *b) CCSKIPLIST_NOEXCEPT;
+
+typedef struct ccskiplist {
+    ccskiplist_node_t  head;                         // 哨兵：forward[i] 为第 i 层首节点
+    ccskiplist_node_t *tail[CCSKIPLIST_MAX_LEVEL];   // 每层最右节点（空层为 NULL）
+    size_t             size;
+    uint8_t            level;                        // 最高非空层数（0 = 空表）
+#ifndef CCSKIPLIST_COMPARE
+    ccskiplist_cmp_t   cmp;
+#endif
+    CCSKIPLIST_RAND_T  state;                        // RNG 状态
+} ccskiplist_t;
+```
+
+### 编译期配置
+
+| 宏 | 作用 | 默认 |
+| --- | --- | --- |
+| `CCSKIPLIST_COMPARE(a, b)` | 内联 key 比较（替代函数指针） | 未定义 |
+| `CCSKIPLIST_MAX_LEVEL` | 节点最大层数（2..64） | `16` |
+| `CCSKIPLIST_P_SHIFT` | 层提升概率 `p = 1 / (1 << n)`（1..4） | `2`（p=1/4） |
+| `CCSKIPLIST_PREFETCH` | 启用 descent 读预取提示（可选） | 未定义（关闭） |
+| `CCSKIPLIST_RAND_T` | RNG 状态类型 | `uint64_t` |
+| `CCSKIPLIST_RAND_INIT(m, seed)` | 播种：初始化 RNG 状态 | `(m)->state = (seed)` |
+| `CCSKIPLIST_RAND_NEXT(state)` | 步进：生成下一个随机值 | SplitMix64 |
+| `CCSKIPLIST_NOEXCEPT` | C++17 noexcept 标注 | 未定义 |
+| `CCSKIPLIST_NODE_T` | 阻止默认节点 typedef | 未定义 |
+
+### 生命周期
+
+```c
+void ccskiplist_init(ccskiplist_t *m, ccskiplist_cmp_t cmp);
+// 初始化。若定义了 CCSKIPLIST_COMPARE，cmp 被忽略。
+// RNG 默认以 (uintptr_t)m 作为种子。
+
+void ccskiplist_init_seed(ccskiplist_t *m, ccskiplist_cmp_t cmp, uint64_t seed);
+// 指定 RNG 种子初始化（用于可复现/测试场景）。
+
+void ccskiplist_clear(ccskiplist_t *m);
+// 重置为空。不释放节点内存；保留 cmp 与 RNG state。
+```
+
+### 增删查
+
+```c
+int ccskiplist_insert(ccskiplist_t *m, ccskiplist_node_t *node, ccskiplist_node_t **out);
+// 插入节点。返回 0 成功，-1 重复（*out = 已存在节点）。
+// node->level 与 node->forward[] 由容器管理，用户无需设置。
+// 插入新最小/最大 key 走首尾快路径（O(level)，无 descent）。
+
+ccskiplist_node_t *ccskiplist_find(ccskiplist_t *m, const ccskiplist_node_t *probe);
+// 按 key 查找。返回节点指针或 NULL；不修改 probe。
+
+void ccskiplist_erase(ccskiplist_t *m, ccskiplist_node_t *z);
+// 按 key 下降定位后摘除。仅当定位到的节点指针等于 z 时执行删除，
+// 否则视为 no-op（不修改容器）。不释放节点内存。
+```
+
+### 范围查询
+
+```c
+ccskiplist_node_t *ccskiplist_lower_bound(ccskiplist_t *m, const ccskiplist_node_t *probe);
+// 返回最小 key >= probe 的节点，无则 NULL。
+
+ccskiplist_node_t *ccskiplist_upper_bound(ccskiplist_t *m, const ccskiplist_node_t *probe);
+// 返回最小 key > probe 的节点，无则 NULL。
+```
+
+### 迭代器
+
+```c
+ccskiplist_node_t *ccskiplist_begin(ccskiplist_t *m);   // 最小节点 O(1)
+ccskiplist_node_t *ccskiplist_first(ccskiplist_t *m);   // begin 的同义词
+ccskiplist_node_t *ccskiplist_end(ccskiplist_t *m);     // 总是返回 NULL
+ccskiplist_node_t *ccskiplist_last(ccskiplist_t *m);    // 最大节点 O(1)
+ccskiplist_node_t *ccskiplist_next(ccskiplist_node_t *n); // 后继 O(1) 最坏
+```
+
+> 单向结构：不提供 `prev` / `rbegin`。`next()` 直接读 `node->forward[0]`，最坏 O(1)。
+
+### 工具
+
+```c
+size_t ccskiplist_size(const ccskiplist_t *m);
+// 元素数量。NULL 返回 0。
+
+bool ccskiplist_empty(const ccskiplist_t *m);
+// 是否为空。NULL 返回 true。
+
+int ccskiplist_height(const ccskiplist_t *m);
+// 当前最高非空层数（空表 0）。层数是显式维护的元数据，O(1) 真实值。
+```
+
+---
+
 ## ccunicode — UTF-8 ↔ UCS-4 编解码
 
 头文件: [`include/ccunicode.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccunicode.h)

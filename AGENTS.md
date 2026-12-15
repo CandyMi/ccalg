@@ -29,6 +29,7 @@
 | [ccvector.h](include/ccvector.h) | `ccvector_t` / `ccvector_node_t` | Dynamic array (value-based) |
 | [ccflatmap.h](include/ccflatmap.h) | `ccflatmap_t` / `ccflatmap_node_t` | Sorted-array map (value-based) |
 | [cctreap.h](include/cctreap.h) | `cctreap_t` / `cctreap_node_t` | Intrusive treap (BST + max-heap, order statistics) |
+| [ccskiplist.h](include/ccskiplist.h) | `ccskiplist_t` / `ccskiplist_node_t` | Intrusive skip list (ordered map, range queries) |
 | [ccunicode.h](include/ccunicode.h) | — | UTF-8 ↔ UCS-4 codec + character/string predicates |
 | [ccrandom.h](include/ccrandom.h) | `ccrandom128_t` / `ccrandom256_t` / `ccrandom512_t` | Non-cryptographic PRNG (Xoroshiro128** / Xoshiro256** / Xoshiro512**) |
 | [ccshuffle.h](include/ccshuffle.h) | — | Fisher-Yates (Knuth) shuffle for contiguous arrays |
@@ -63,7 +64,7 @@ for (ccmap_node_t *n = ccmap_begin(&m); n != ccmap_end(&m); n = ccmap_next(n)) {
 }
 ```
 
-Available: `CCMAP_CONTAINER`, `CCHASHMAP_CONTAINER`, `CCLINK_CONTAINER`, `CCLIST_CONTAINER`, `CCHEAP_CONTAINER`, `CCTREAP_CONTAINER`.
+Available: `CCMAP_CONTAINER`, `CCHASHMAP_CONTAINER`, `CCLINK_CONTAINER`, `CCLIST_CONTAINER`, `CCHEAP_CONTAINER`, `CCTREAP_CONTAINER`, `CCSKIPLIST_CONTAINER`.
 
 ### Zero-overhead callbacks
 
@@ -83,6 +84,7 @@ When a macro is defined, the matching `init()` parameter is suppressed with `(vo
 | `ccheap` | `ccheap_compare_t`: `int64_t (*)(const ccheap_node_t*, const ccheap_node_t*)` | `#define CCHEAP_COMPARE(a, b)` |
 | `ccflatmap` | `ccflatmap_cmp_t`: `int64_t (*)(const CCFLATMAP_NODE_T*, const CCFLATMAP_NODE_T*)` | `#define CCFLATMAP_COMPARE(a, b)` |
 | `cctreap` | `cctreap_cmp_t`: `int64_t (*)(const cctreap_node_t*, const cctreap_node_t*)` (key) | `#define CCTREAP_COMPARE(a, b)` (key) <br> `#define CCTREAP_RAND_NEXT(state)` (RNG) |
+| `ccskiplist` | `ccskiplist_cmp_t`: `int64_t (*)(const ccskiplist_node_t*, const ccskiplist_node_t*)` (key) | `#define CCSKIPLIST_COMPARE(a, b)` (key) <br> `#define CCSKIPLIST_RAND_NEXT(state)` (RNG) |
 | `cclist` / `cclink` | none needed | none |
 
 All callback typedefs include `CCXXX_NOEXCEPT` (C++17+ `noexcept`, C < C++17 empty) to enforce
@@ -91,7 +93,7 @@ non-throwing callbacks at compile time in C++17+.
 #### Comparison semantics
 
 - Return type `int64_t`; `>0` → `a` ordered before `b`; `<0` → `b` before `a`; `==0` → equal
-- For `ccmap` and `cctreap`, equality means duplicate key → insert returns `-1`
+- For `ccmap`, `cctreap`, and `ccskiplist`, equality means duplicate key → insert returns `-1`
 
 ### Allocation hooks
 
@@ -104,7 +106,7 @@ Containers that allocate memory internally expose replaceable allocator macros:
 | `CCXXX_FREE(ptr)` | Free | `free(ptr)` |
 
 - `cchashmap`, `ccheap`, `ccvector`, `ccflatmap` use this mechanism.
-- `ccmap`, `cclink`, `cclist`, `cctreap` have zero internal allocation → no allocator macros.
+- `ccmap`, `cclink`, `cclist`, `cctreap`, `ccskiplist` have zero internal allocation → no allocator macros.
 
 ### C++ interop
 
@@ -138,6 +140,7 @@ Aliases: hashmap provides `set`/`get`/`del`.  `out` parameter: on duplicate `*ou
 | Predecessor | `xxx_prev(n)` | Node → previous |
 
 `ccmap` and `cctreap` cache `first`/`last` pointers for O(1) `begin()` / `rbegin()`.  Insert fast-paths skip BST descent when new key is outside `[first, last]`.
+`ccskiplist` embeds a `head` sentinel and caches each level's `tail[]`; `first = head.forward[0]` and `last = tail[0]` are O(1), and extreme-key insert skips descent.  It is forward-only (`begin`/`first`/`last`/`end`/`next`; no `prev`/`rbegin`).
 
 **Erase recomputation:**
 
@@ -147,6 +150,7 @@ Aliases: hashmap provides `set`/`get`/`del`.  `out` parameter: on duplicate `*ou
 | `cctreap` | From `m->root` after `_tp_transplant` | Bubble-down rotations alter topology |
 
 Both capture `is_first`/`is_last` flags **before** any structural modification.
+`ccskiplist` has no cached boundary pointers: `erase` descends by key for per-level predecessors and updates `tail[]`/`level` in place (no-op if the found node is not the passed pointer).
 
 `cctreap` nodes carry a `size` field enabling O(log n) `cctreap_kth(m, k)` (0-indexed k-th smallest) and `cctreap_rank(m, probe)` (0-indexed rank, `-1` if not found). Priority is internal — a random `uint64_t` generated on insert (overridable via `CCTREAP_RAND_NEXT`).
 
@@ -167,8 +171,8 @@ Both capture `is_first`/`is_last` flags **before** any structural modification.
 | Operation | Naming |
 | --- | --- |
 | Size | `xxx_size(m)` |
-| Height | `ccmap_height(m)` / `cctreap_height(m)` — Debug: actual DFS traversal; Release: O(log n) estimate from `size` |
-| Empty | `xxx_empty(m)` (cclist / cclink / ccvector / ccflatmap) |
+| Height | `ccmap_height(m)` / `cctreap_height(m)` — Debug: actual DFS traversal; Release: O(log n) estimate from `size`.  `ccskiplist_height(m)` is O(1) actual level count (exception). |
+| Empty | `xxx_empty(m)` (cclist / cclink / ccvector / ccflatmap / ccskiplist) |
 
 ### Error handling
 
@@ -215,6 +219,17 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
 ### cctreap — Treap
 - BST(key) + max-heap(priority).  Node 40B.  Priority via internal xorshift64.
 - `kth(m,k)` / `rank(m,probe)` — O(log n) via cached subtree `size`.
+
+### ccskiplist — Skip List
+- Intrusive sorted skip list.  Node: `forward[CCSKIPLIST_MAX_LEVEL]` + `uint8_t level`;
+  default `MAX_LEVEL=16`, `P_SHIFT=2` (p=1/4), 136 B node (64-bit), zero internal allocation.
+- Level generated on insert via internal SplitMix64; seed `(uintptr_t)m` by default,
+  explicit via `ccskiplist_init_seed()`, overridable via `CCSKIPLIST_RAND_T/INIT/NEXT`.
+- Container embeds `head` sentinel and per-level `tail[]`; `first`/`last` are
+  `head.forward[0]` / `tail[0]`.  Min/max insert is O(level) with no descent.
+- `lower_bound(m, probe)` / `upper_bound(m, probe)` for range queries.
+- Forward-only iteration (no `prev`/`rbegin`); `height` returns actual level count O(1).
+- Optional `CCSKIPLIST_PREFETCH` read-prefetch hints (off by default).
 
 ### ccunicode — UTF-8 Codec
 - Pure functions, zero state.  256-byte `seq_len[]` table for first-byte classification.
@@ -264,6 +279,8 @@ cmake --build build --target bench    # build + benchmark
 | `test_ccvector.c` | Dynamic array |
 | `test_ccflatmap.c` | Sorted-array map |
 | `test_cctreap.c` | Treap |
+| `test_ccskiplist.c` | Skip list (macro compare mode) |
+| `test_ccskiplist_fp.c` | Skip list (function-pointer mode) |
 | `test_ccrandom.c` | PRNG (Xoroshiro128** / Xoshiro256** / Xoshiro512**) |
 | `test_ccshuffle.c` | Fisher-Yates shuffle |
 | `test_ccunicode.c` | UTF-8 ↔ UCS-4 codec + char/string predicates |
@@ -299,6 +316,7 @@ cmake --build build --target check
 | `bench_ccvector.cpp` | ccvector vs `std::vector` | 500K |
 | `bench_ccflatmap.cpp` | ccflatmap vs ccmap vs `std::map` | 50K |
 | `bench_cctreap.cpp` | cctreap vs `std::map` (incl. kth/rank) | 100K |
+| `bench_ccskiplist.cpp` | ccskiplist vs ccmap vs cctreap vs `std::map` | 100K |
 | `bench_ccrandom.cpp` | ccrandom128/ccrandom256 vs `std::mt19937` | 20M draws |
 | `bench_ccunicode.cpp` | ccunicode encode/decode/predicate throughput | ASCII / CJK / 4-byte / White_Space |
 | `bench_ccmap_prefetch.cpp` | ccmap with/without CCMAP_PREFETCH | 100K |

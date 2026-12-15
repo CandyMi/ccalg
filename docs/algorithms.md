@@ -720,9 +720,10 @@ flip_bit:  z->limbs[limb] ^= 1 << i%32    (越界等同 set_bit)
 #### to_str — 用户缓冲 API
 
 ```
-ccbi_to_str_len(z, base)        → 预计算所需缓冲区大小
+ccbi_to_str_len(z, base)         → 预计算所需缓冲区大小
 ccbi_to_str_buf(z, buf, len, base) → 写入用户缓冲区（零分配）
-ccbi_to_str(z, base)             → 内部 malloc（向后兼容）
+ccbi_to_str_alloc(z, base)       → 内部 malloc，返回堆字符串
+ccbi_to_str(z, base)             → ccbi_to_str_alloc 的兼容别名（宏）
 ```
 
 ### 最大公约数 — 二进制 Stein 算法

@@ -179,8 +179,9 @@ int64_t   ccbi_to_int(const ccbi_t *z);
 int       ccbi_to_str_len(const ccbi_t *z, int base);
 int       ccbi_to_str_buf(const ccbi_t *z, char *buf, size_t len, int base);
 
-// 自动分配版本（向后兼容）：
-char     *ccbi_to_str(const ccbi_t *z, int base);  // caller 负责 free
+// 自动分配版本：
+char     *ccbi_to_str_alloc(const ccbi_t *z, int base);  // caller 负责 free；失败返回 NULL
+char     *ccbi_to_str(const ccbi_t *z, int base);        // 兼容别名（宏），等价于 ccbi_to_str_alloc
 void      ccbi_free_str(char *s);
 
 int       ccbi_print(const ccbi_t *z, int base, int newline);

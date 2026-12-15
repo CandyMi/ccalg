@@ -34,6 +34,7 @@
 | [ccrandom.h](include/ccrandom.h) | `ccrandom128_t` / `ccrandom256_t` / `ccrandom512_t` | Non-cryptographic PRNG (Xoroshiro128** / Xoshiro256** / Xoshiro512**) |
 | [ccshuffle.h](include/ccshuffle.h) | — | Fisher-Yates (Knuth) shuffle for contiguous arrays |
 | [ccbits.h](include/ccbits.h) | — | Bit manipulation (popcount, clz, ctz, rotl/rotr, bswap, bitrev, bit_width, parity, mask_low, sign_ext) |
+| [ccbi.h](include/ccbi.h) | `ccbi_t` | Arbitrary-precision signed integer (SSO, Karatsuba/Toom-3, Montgomery pow_mod, Stein GCD) |
 
 ---
 
@@ -250,6 +251,14 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
 ### ccbits — Bit Manipulation
 - 12 categories, 8–64 bit widths.  GCC/Clang builtins → MSVC intrinsics → pure C fallback.
 - All functions `#ifndef`-guarded — user-overridable before `#include`.
+
+### ccbi — Big Integer
+- Arbitrary-precision signed integers (sign-magnitude, 32-bit limbs).
+- Small-value SSO (`CCBI_SSO_LIMBS`, default 8 → 256-bit) avoids heap allocation.
+- Multiplication dispatches schoolbook / Karatsuba / Toom-3; `ccbi_pow_mod` uses
+  Montgomery + sliding window; `ccbi_gcd` uses the binary Stein algorithm.
+- Conversion helpers: `ccbi_from_str`, `ccbi_to_str_len`, `ccbi_to_str_buf`,
+  `ccbi_to_str_alloc` (and compatibility alias `ccbi_to_str`).
 
 ### ccshuffle — Fisher-Yates Shuffle
 - O(n) in-place, O(1) stack swap (heap fallback for >64B elements).

@@ -81,6 +81,7 @@ ccmap_node_t *ccmap_begin(ccmap_t *m);   // → 最小节点
 ccmap_node_t *ccmap_first(ccmap_t *m);   // begin 的同义词
 ccmap_node_t *ccmap_end(ccmap_t *m);     // 总是返回 NULL
 ccmap_node_t *ccmap_rbegin(ccmap_t *m);  // → 最大节点 (O(1) via last 指针)
+ccmap_node_t *ccmap_last(ccmap_t *m);    // rbegin 的同义词
 ccmap_node_t *ccmap_next(ccmap_node_t *n); // 后继，末尾返回 NULL
 ccmap_node_t *ccmap_prev(ccmap_node_t *n); // 前驱，首元素返回 NULL
 ```
@@ -473,6 +474,20 @@ int  ccheap_update(ccheap_t *heap, ccheap_node_t *n);
 // 返回 0 成功，-1 失败（NULL / n 不在堆中 / _idx 过期）。
 // 需要 #define CCHEAP_NODE_INDEX <字段名> 开启。
 #endif
+```
+
+### 批量构造
+
+```c
+int ccheap_build(ccheap_t *heap, ccheap_node_t **nodes, size_t count);
+// 用 nodes[0..count-1] 替换堆内容，并以 Floyd 自底向下筛选建立堆序，O(count)。
+// 节点指针浅拷贝（不分配/释放节点内存）。count == 0 清空堆。
+// 返回 0 成功，-1 参数无效或分配失败。
+// 启用 CCHEAP_NODE_INDEX 时会刷新每个节点的索引。
+
+int ccheap_heapify(ccheap_t *heap);
+// 原地重新堆化当前 data[0..len-1]，O(len)。不分配、不改变 len/cap。
+// 返回 0 成功，-1 heap 为 NULL；空堆或单元素堆无操作（返回 0）。
 ```
 
 ### 工具
@@ -1199,7 +1214,8 @@ int ccbi_pow_mod(ccbi_t *z, const ccbi_t *base,
 int64_t   ccbi_to_int(const ccbi_t *z);
 int       ccbi_to_str_len(const ccbi_t *z, int base);
 int       ccbi_to_str_buf(const ccbi_t *z, char *buf, size_t len, int base);
-char     *ccbi_to_str(const ccbi_t *z, int base);  // 内部 malloc
+char     *ccbi_to_str_alloc(const ccbi_t *z, int base);  // 分配并返回字符串；失败返回 NULL
+char     *ccbi_to_str(const ccbi_t *z, int base);        // ccbi_to_str_alloc 的兼容别名（宏）
 void      ccbi_free_str(char *s);
 int       ccbi_print(const ccbi_t *z, int base, int newline);
 ```

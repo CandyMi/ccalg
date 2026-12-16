@@ -68,6 +68,8 @@ add_ccalg_test(test_cchashmap_fp)
 add_ccalg_test(test_cclist)
 add_ccalg_test(test_cclink)
 add_ccalg_test(test_ccheap)
+add_ccalg_test(test_ccheap1)
+add_ccalg_test(test_ccheap1_macro)
 add_ccalg_test(test_ccvector)
 add_ccalg_test(test_ccflatmap)
 add_ccalg_test(test_ccflatmap_macro)
@@ -164,7 +166,7 @@ endif()
 # `cmake --build build --target check` — build + run all tests
 add_custom_target(check
   COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -L unit
-  DEPENDS test_ccmap test_cchashmap test_cchashmap_fp test_cclink test_cclist test_ccheap test_ccvector test_ccflatmap test_ccflatmap_macro test_ccsearch test_ccsearch_macro test_cctreap test_ccskiplist test_ccskiplist_fp test_ccrandom test_ccunicode test_ccunicode_verify test_ccshuffle test_ccheap_update test_ccbi test_ccbits
+  DEPENDS test_ccmap test_cchashmap test_cchashmap_fp test_cclink test_cclist test_ccheap test_ccheap1 test_ccheap1_macro test_ccvector test_ccflatmap test_ccflatmap_macro test_ccsearch test_ccsearch_macro test_cctreap test_ccskiplist test_ccskiplist_fp test_ccrandom test_ccunicode test_ccunicode_verify test_ccshuffle test_ccheap_update test_ccbi test_ccbits
   USES_TERMINAL
   COMMENT "Running all unit tests"
 )

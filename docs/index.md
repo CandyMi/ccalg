@@ -46,6 +46,7 @@
 | `ccshuffle` | 无偏 Fisher-Yates 洗牌（Lemire 乘法，零 `div`） |
 | `ccunicode` | UTF-8 ↔ UCS-4 编解码 + Unicode 字符/字符串判定 |
 | `ccbits` | 位运算原语（popcount, clz, ctz, rotl/rotr, bswap, bitrev, ceilpow2） |
+| `ccsearch` | 2/4/8 分无分支数组查找（兼容 `bsearch` 签名） |
 
 ## 4. 上手
 

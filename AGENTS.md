@@ -35,6 +35,7 @@
 | [ccshuffle.h](include/ccshuffle.h) | — | Fisher-Yates (Knuth) shuffle for contiguous arrays |
 | [ccbits.h](include/ccbits.h) | — | Bit manipulation (popcount, clz, ctz, rotl/rotr, bswap, bitrev, bit_width, parity, mask_low, sign_ext) |
 | [ccbi.h](include/ccbi.h) | `ccbi_t` | Arbitrary-precision signed integer (SSO, Karatsuba/Toom-3, Montgomery pow_mod, Stein GCD) |
+| [ccsearch.h](include/ccsearch.h) | — | 2/4/8-ary sorted-array search (bsearch-compatible) |
 
 ---
 
@@ -87,6 +88,7 @@ When a macro is defined, the matching `init()` parameter is suppressed with `(vo
 | `cctreap` | `cctreap_cmp_t`: `int64_t (*)(const cctreap_node_t*, const cctreap_node_t*)` (key) | `#define CCTREAP_COMPARE(a, b)` (key) <br> `#define CCTREAP_RAND_NEXT(state)` (RNG) |
 | `ccskiplist` | `ccskiplist_cmp_t`: `int64_t (*)(const ccskiplist_node_t*, const ccskiplist_node_t*)` (key) | `#define CCSKIPLIST_COMPARE(a, b)` (key) <br> `#define CCSKIPLIST_RAND_NEXT(state)` (RNG) |
 | `cclist` / `cclink` | none needed | none |
+| `ccsearch` | `ccsearch_cmp_t`: `int (*)(const void*, const void*)` (bsearch-compatible) | `#define CCSEARCH_COMPARE(a, b)` |
 
 All callback typedefs include `CCXXX_NOEXCEPT` (C++17+ `noexcept`, C < C++17 empty) to enforce
 non-throwing callbacks at compile time in C++17+.
@@ -220,6 +222,15 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
   level (parallel), mask-based segment selection, binary tail for n < 4.
   No prefetch.
 
+### ccsearch — 2/4/8-ary Array Search
+- Standalone utility header: `ccsearch2` / `ccsearch4` / `ccsearch8` with
+  bsearch-compatible signature `(key, base, nmemb, size, compar)`; returns the
+  first matching element or `NULL`.
+- Branchless `lower_bound` per arity (1/3/7 probes per level, binary tail for
+  `n < 4` / `n < 8`), then equality check for the return value.  Optional
+  `CCSEARCH_COMPARE(a, b)` macro mode; internal `CCSEARCH_CMP` /
+  `CCSEARCH_UNLIKELY` are `#undef`-ed at the end of the header.
+
 ### cctreap — Treap
 - BST(key) + max-heap(priority).  Node 40B.  Priority via internal xorshift64.
 - `kth(m,k)` / `rank(m,probe)` — O(log n) via cached subtree `size`.
@@ -291,6 +302,8 @@ cmake --build build --target bench    # build + benchmark
 | `test_ccvector.c` | Dynamic array |
 | `test_ccflatmap.c` | Sorted-array map (function-pointer compare mode) |
 | `test_ccflatmap_macro.c` | Sorted-array map (`CCFLATMAP_COMPARE` macro mode) |
+| `test_ccsearch.c` | 2/4/8-ary search (function-pointer compare mode) |
+| `test_ccsearch_macro.c` | 2/4/8-ary search (`CCSEARCH_COMPARE` macro mode) |
 | `test_cctreap.c` | Treap |
 | `test_ccskiplist.c` | Skip list (macro compare mode) |
 | `test_ccskiplist_fp.c` | Skip list (function-pointer mode) |
@@ -329,6 +342,7 @@ cmake --build build --target check
 | `bench_ccvector.cpp` | ccvector vs `std::vector` | 500K |
 | `bench_ccflatmap.cpp` | ccflatmap vs ccmap vs `std::map` | 50K |
 | `bench_ccflatmap_qsearch.cpp` | binary vs 4-ary vs 8-ary lower_bound | 1K / 16K / 256K / 1M / 4M |
+| `bench_ccsearch.cpp` | ccsearch 2/4/8-ary vs libc bsearch vs `std::lower_bound` (fp + macro targets) | 1K / 16K / 256K / 1M / 4M |
 | `bench_cctreap.cpp` | cctreap vs `std::map` (incl. kth/rank) | 100K |
 | `bench_ccskiplist.cpp` | ccskiplist vs ccmap vs cctreap vs `std::map` | 100K |
 | `bench_ccrandom.cpp` | ccrandom128/ccrandom256 vs `std::mt19937` | 20M draws |

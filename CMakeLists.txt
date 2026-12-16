@@ -71,6 +71,8 @@ add_ccalg_test(test_ccheap)
 add_ccalg_test(test_ccvector)
 add_ccalg_test(test_ccflatmap)
 add_ccalg_test(test_ccflatmap_macro)
+add_ccalg_test(test_ccsearch)
+add_ccalg_test(test_ccsearch_macro)
 add_ccalg_test(test_cctreap)
 add_ccalg_test(test_ccskiplist)
 add_ccalg_test(test_ccskiplist_fp)
@@ -100,6 +102,7 @@ add_ccalg_bench(bench_ccheap)
 add_ccalg_bench(bench_ccvector)
 add_ccalg_bench(bench_ccflatmap)
 add_ccalg_bench(bench_ccflatmap_qsearch)
+add_ccalg_bench(bench_ccsearch)
 add_ccalg_bench(bench_cctreap)
 add_ccalg_bench(bench_ccskiplist)
 add_ccalg_bench(bench_ccrandom)
@@ -115,6 +118,12 @@ target_include_directories(bench_ccmap_prefetch    PRIVATE ${CCALG_INCLUDE_DIR})
 target_include_directories(bench_ccmap_prefetch_on PRIVATE ${CCALG_INCLUDE_DIR})
 target_compile_options(bench_ccmap_prefetch    PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-O2>)
 target_compile_options(bench_ccmap_prefetch_on PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-O2> -DCCMAP_PREFETCH)
+
+# ccsearch macro-mode benchmark — same source compiled with CCSEARCH_COMPARE
+add_executable(bench_ccsearch_macro bench/bench_ccsearch.cpp)
+target_include_directories(bench_ccsearch_macro PRIVATE ${CCALG_INCLUDE_DIR})
+target_compile_options(bench_ccsearch_macro PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-O2>)
+target_compile_definitions(bench_ccsearch_macro PRIVATE CCSEARCH_MACRO_MODE)
 
 # ── fuzzing targets (Clang + libFuzzer) ──────────────────────────────────
 option(CCALG_FUZZ "Build fuzz harnesses with -fsanitize=fuzzer (requires Clang)" OFF)
@@ -155,7 +164,7 @@ endif()
 # `cmake --build build --target check` — build + run all tests
 add_custom_target(check
   COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -L unit
-  DEPENDS test_ccmap test_cchashmap test_cchashmap_fp test_cclink test_cclist test_ccheap test_ccvector test_ccflatmap test_ccflatmap_macro test_cctreap test_ccskiplist test_ccskiplist_fp test_ccrandom test_ccunicode test_ccunicode_verify test_ccshuffle test_ccheap_update test_ccbi test_ccbits
+  DEPENDS test_ccmap test_cchashmap test_cchashmap_fp test_cclink test_cclist test_ccheap test_ccvector test_ccflatmap test_ccflatmap_macro test_ccsearch test_ccsearch_macro test_cctreap test_ccskiplist test_ccskiplist_fp test_ccrandom test_ccunicode test_ccunicode_verify test_ccshuffle test_ccheap_update test_ccbi test_ccbits
   USES_TERMINAL
   COMMENT "Running all unit tests"
 )
@@ -192,6 +201,12 @@ add_custom_target(bench
   COMMAND ${CMAKE_COMMAND} -E echo "=== ccflatmap 4-ary / 8-ary lower_bound vs binary lower_bound ==="
   COMMAND $<TARGET_FILE:bench_ccflatmap_qsearch>
   COMMAND ${CMAKE_COMMAND} -E echo ""
+  COMMAND ${CMAKE_COMMAND} -E echo "=== ccsearch 2/4/8-ary vs bsearch vs std::lower_bound (function-pointer) ==="
+  COMMAND $<TARGET_FILE:bench_ccsearch>
+  COMMAND ${CMAKE_COMMAND} -E echo ""
+  COMMAND ${CMAKE_COMMAND} -E echo "=== ccsearch 2/4/8-ary vs bsearch vs std::lower_bound (macro) ==="
+  COMMAND $<TARGET_FILE:bench_ccsearch_macro>
+  COMMAND ${CMAKE_COMMAND} -E echo ""
   COMMAND ${CMAKE_COMMAND} -E echo "=== ccrandom128 / ccrandom256 / ccrandom512 vs std::mt19937 ==="
   COMMAND $<TARGET_FILE:bench_ccrandom>
   COMMAND ${CMAKE_COMMAND} -E echo ""
@@ -212,7 +227,7 @@ add_custom_target(bench
   COMMAND ${CMAKE_COMMAND} -E echo ""
   COMMAND ${CMAKE_COMMAND} -E echo "=== ccbi big-integer arithmetic ==="
   COMMAND $<TARGET_FILE:bench_ccbi>
-  DEPENDS bench_ccmap bench_cchashmap bench_cclink bench_cclist bench_ccheap bench_ccvector bench_ccflatmap bench_ccflatmap_qsearch bench_cctreap bench_ccskiplist bench_ccrandom bench_ccunicode bench_ccmap_prefetch bench_ccmap_prefetch_on bench_ccshuffle bench_ccbits bench_ccbi
+  DEPENDS bench_ccmap bench_cchashmap bench_cclink bench_cclist bench_ccheap bench_ccvector bench_ccflatmap bench_ccflatmap_qsearch bench_ccsearch bench_ccsearch_macro bench_cctreap bench_ccskiplist bench_ccrandom bench_ccunicode bench_ccmap_prefetch bench_ccmap_prefetch_on bench_ccshuffle bench_ccbits bench_ccbi
   USES_TERMINAL
   COMMENT "Running all benchmarks"
 )

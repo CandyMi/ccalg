@@ -935,6 +935,42 @@ int ccskiplist_height(const ccskiplist_t *m);
 
 ---
 
+## ccsearch — 2/4/8 分数组查找
+
+头文件: [`include/ccsearch.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccsearch.h)
+
+对已排序连续数组执行无分支查找，函数签名兼容 C 标准库 `bsearch()`。提供 2 分、4 分、8 分三个版本：每层分别探测 1、3、7 个分位点，层数为 `log2(n)` / `log4(n)` / `log8(n)`；尾部不足 4/8 个元素时用无分支二分收敛。重复 key 返回第一个匹配元素。
+
+### 类型
+
+```c
+typedef int (*ccsearch_cmp_t)(const void *key, const void *elem) CCSEARCH_NOEXCEPT;
+```
+
+比较器遵循标准 `bsearch()` 约定：`compar(key, elem) < 0` 表示 `key < elem`，`> 0` 表示 `key > elem`，`0` 表示相等。
+
+### 编译期配置
+
+| 宏 | 作用 | 默认 |
+| --- | --- | --- |
+| `CCSEARCH_COMPARE(a, b)` | 内联比较（定义后 `compar` 参数保留但忽略） | 未定义 |
+| `CCSEARCH_INLINE` | 函数内联关键字 | `static inline` |
+| `CCSEARCH_NOEXCEPT` | C++17 noexcept 标注 | `noexcept`（C++17+） |
+
+### 查找
+
+```c
+void *ccsearch2(const void *key, const void *base, size_t nmemb,
+                size_t size, ccsearch_cmp_t compar);
+void *ccsearch4(const void *key, const void *base, size_t nmemb,
+                size_t size, ccsearch_cmp_t compar);
+void *ccsearch8(const void *key, const void *base, size_t nmemb,
+                size_t size, ccsearch_cmp_t compar);
+// 参数顺序与标准 bsearch 一致；返回首个匹配元素指针，未找到或参数非法返回 NULL。
+```
+
+---
+
 ## ccunicode — UTF-8 ↔ UCS-4 编解码
 
 头文件: [`include/ccunicode.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccunicode.h)

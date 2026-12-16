@@ -620,7 +620,7 @@ int  ccvector_reserve(ccvector_t *v, size_t new_cap);
 
 头文件: [`include/ccflatmap.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccflatmap.h)
 
-值存储的排序数组映射——连续内存 + 二分查找。类似 C++23 `std::flat_map`。
+值存储的排序数组映射——连续内存 + 无分支 4 分查找。类似 C++23 `std::flat_map`。
 
 ### 类型
 
@@ -652,7 +652,6 @@ typedef struct ccflatmap {
 | `CCFLATMAP_NODE_T` | 元素类型 | `ccflatmap_node_t` |
 | `CCFLATMAP_REALLOC` / `MALLOC` / `FREE` | 分配器 | `realloc` / `free` |
 | `CCFLATMAP_DEFAULT_CAP` | 初始容量 | `8` |
-| `CCFLATMAP_PREFETCH` | 无分支二分查找的双候选读预取（`0` 关闭，默认 `1` 开启） | `1` |
 
 ### 生命周期
 
@@ -671,10 +670,10 @@ int ccflatmap_insert(ccflatmap_t *m, CCFLATMAP_NODE_T elem,
 
 CCFLATMAP_NODE_T *ccflatmap_find(ccflatmap_t *m,
                                   const CCFLATMAP_NODE_T *probe);
-// 二分查找。O(log n)。
+// 4 分查找。O(log n)。
 
 void ccflatmap_erase(ccflatmap_t *m, const CCFLATMAP_NODE_T *probe);
-// 二分查找 + memmove 删除。O(n)。
+// 4 分查找 + memmove 删除。O(n)。
 
 void ccflatmap_erase_at(ccflatmap_t *m, size_t pos);
 // 按索引删除。O(n)。pos >= len 无操作。

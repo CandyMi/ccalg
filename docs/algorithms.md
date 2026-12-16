@@ -409,7 +409,7 @@ int my_compare(const void *a, const void *b) {
 
 ## ccflatmap — 排序数组映射
 
-基于排序数组的 key-value 映射，二分查找 O(log n)，插入 O(n)。
+基于排序数组的 key-value 映射，无分支 4 分查找 O(log n)，插入 O(n)。
 
 ### 使用场景
 
@@ -418,12 +418,12 @@ int my_compare(const void *a, const void *b) {
 | **配置表** | 启动时批量加载 → `push_back` + `sort` O(n log n)，运行时仅 `find` O(log n)，不改动 |
 | **静态字典** | 编译期确定的键值对（国家代码、语言包），连续内存极低空间开销 |
 | **只读索引** | 定期全量重建（`push_back` + `sort`），查询 QPS 远高于插入 TPS |
-| **二分训练数据** | 大规模排序数组的二分查找，无分支 mask 更新 + 双候选读预取免分支预测失败惩罚 |
+| **查找密集型数据** | 大规模排序数组的 4 分查找，无分支 mask 更新，层数降至 log4(n)，每层 3 个探测点并行加载 |
 
 ### 实现要点
 
-- `_ccflatmap_lower_bound` 采用无分支二分查找：比较结果经 `0 - (cmp > 0)` 转为 0/全 1 掩码，索引与区间长度用掩码算术更新，循环内除退出条件外没有数据相关的分支。
-- 启用 `CCFLATMAP_PREFETCH`（默认 `1`）时，每层比较前会预取下一层的两个候选槽位，以提升大数组上的内存级并行度；定义 `CCFLATMAP_PREFETCH 0` 可关闭预取。
+- `_ccflatmap_lower_bound` 采用无分支 4 分查找：每层把区间分成 4 段、探测 3 个分位点（`m1`/`m2`/`m3`）；比较结果经 `0 - (cmp > 0)` 转为 0/全 1 掩码，用三段掩码选择下一段区间，循环内除退出条件外没有数据相关的分支。层数由 log2(n) 降为 log4(n)，且每层 3 个探测点的 load 相互独立、可并行发出。
+- 剩余不足 4 个元素时由无分支二分尾部收敛到最终插入位置；不包含任何 prefetch 代码。
 
 ### 数据结构
 
@@ -436,7 +436,7 @@ int my_compare(const void *a, const void *b) {
 
 ```mermaid
 flowchart TD
-    A["二分查找定位插入点"] --> B{"key 已存在?"}
+    A["4 分查找定位插入点"] --> B{"key 已存在?"}
     B -->|是| C["替换 value，❌ 不增加 size"]
     B -->|否| D["插入点右侧元素整体右移"]
     D --> E["写入新元素: key + value"]
@@ -448,19 +448,17 @@ flowchart TD
     style H fill:#6f6,stroke:#333
 ```
 
-**二分查找：**
+**4 分查找（lower_bound）：**
 
 ```mermaid
 flowchart TD
-    A["lo=0, hi=len-1"] --> B{"lo <= hi?"}
-    B -->|否| C["❌ 未找到，lo 即插入点"]
-    B -->|是| D["mid = lo + (hi-lo)/2"]
-    D --> E{"data[mid].key == key?"}
-    E -->|是| F["✅ 返回索引"]
-    E -->|小于| G["lo = mid + 1"]
-    E -->|大于| H["hi = mid - 1"]
-    G --> B
-    H --> B
+    A["lo = 0, n = len"] --> B{"n >= 4?"}
+    B -->|是| C["q = n >> 2; m1 = lo + q; m2 = lo + (n >> 1); m3 = m2 + q"]
+    C --> D["比较 probe 与 b[m1], b[m2], b[m3]"]
+    D --> E["三段掩码选择下一区间 (lo, n)"]
+    E --> B
+    B -->|否| F["n < 4：无分支二分尾部收敛"]
+    F --> G["返回 lo（首个 b[lo] >= probe 的位置）"]
 ```
 
 ---

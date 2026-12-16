@@ -107,7 +107,7 @@
 >
 > **批量删除**（`erase_unordered` + `sort`）：5.84 ms 比 ccmap 快，比逐个删除快 83×——swap-with-last O(1) + 最后一次性重排。
 >
-> **find**：branchless 二分搜索（cmov）5.70 ms，三家最快。**iterate**：连续内存指针递增 0.09 ms，比 ccmap 快 8×。
+> **find**：无分支 4 分查找，三家最快。**iterate**：连续内存指针递增 0.09 ms，比 ccmap 快 8×。
 
 ### 删除策略对比：`erase` vs `erase_unordered` + `sort`
 

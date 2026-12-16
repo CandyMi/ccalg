@@ -330,6 +330,52 @@ TEST(sort_preserves_find) {
   ccflatmap_destroy(&m);
 }
 
+TEST(find_small_sizes) {
+  for (int n = 0; n <= 33; n++) {
+    ccflatmap_t m;
+    ASSERT(ccflatmap_init(&m, cmp_fn) == 0);
+    for (int i = 0; i < n; i++) {
+      ccflatmap_node_t e = {i * 2, (uint64_t)i};
+      ASSERT(ccflatmap_insert(&m, e, NULL) == 0);
+    }
+    ASSERT((int)ccflatmap_size(&m) == n);
+    for (int k = -2; k <= n * 2 + 2; k++) {
+      ccflatmap_node_t probe = {k, 0};
+      ccflatmap_node_t *f = ccflatmap_find(&m, &probe);
+      int hit = (k >= 0 && (k & 1) == 0 && k / 2 < n);
+      ASSERT((f != NULL) == hit);
+      if (hit) {
+        ASSERT(f->key == k);
+        ASSERT(f->value == (uint64_t)(k / 2));
+      }
+    }
+    for (int i = 0; i < n; i++) {
+      ccflatmap_node_t probe = {i * 2, 0};
+      ccflatmap_erase(&m, &probe);
+      ASSERT((int)ccflatmap_size(&m) == n - i - 1);
+      ASSERT(ccflatmap_find(&m, &probe) == NULL);
+    }
+    ccflatmap_destroy(&m);
+  }
+}
+
+TEST(find_duplicate_keys) {
+  ccflatmap_t m; ccflatmap_init(&m, cmp_fn);
+  /* 12 entries with non-decreasing duplicate keys: 0,0,0,1,1,1,... */
+  for (int i = 0; i < 12; i++) {
+    ccflatmap_node_t e = {i / 3, (uint64_t)i};
+    ASSERT(ccflatmap_push_back(&m, e) == 0);
+  }
+  ccflatmap_node_t probe = {2, 0};
+  ccflatmap_node_t *f = ccflatmap_find(&m, &probe);
+  ASSERT(f != NULL && f->key == 2 && f->value == 6);
+  probe.key = 4;
+  ASSERT(ccflatmap_find(&m, &probe) == NULL);
+  probe.key = -1;
+  ASSERT(ccflatmap_find(&m, &probe) == NULL);
+  ccflatmap_destroy(&m);
+}
+
 /* ── main ─────────────────────────────────────────────────────────────── */
 int main(void) {
   printf("ccflatmap tests:\n");
@@ -349,6 +395,8 @@ int main(void) {
   RUN(reserve);
   RUN(push_back_and_sort);
   RUN(sort_preserves_find);
+  RUN(find_small_sizes);
+  RUN(find_duplicate_keys);
   printf("\n  %d passed, %d failed\n", passed, failed);
   return failed ? 1 : 0;
 }

@@ -3,7 +3,7 @@
 **  Author: CandyMi[https://github.com/candymi]
 **
 **  Sorted-array map (flat map).  Stores key-value pairs by value in a
-**  contiguous, sorted array — binary-search find, memmove-based insert.
+**  contiguous, sorted array — branchless 4-ary search, memmove-based insert.
 **
 **  ── Comparison (choose one) ──
 **
@@ -86,43 +86,6 @@
   #define CCFLATMAP_DEFAULT_CAP 8
 #endif
 
-/* ── prefetch (enabled by default, multi-platform/arch) ───────────────── */
-/* The branchless binary search prefetches the next level's two candidate
-** slots to keep memory-level parallelism on large arrays.
-** Define CCFLATMAP_PREFETCH 0 before #include to disable.
-**
-** Architecture coverage:
-**   GCC/Clang (all arches):   __builtin_prefetch
-**   MSVC    x86/x64:          _mm_prefetch  (requires <xmmintrin.h>)
-**   MSVC    ARM64/ARM:        __prefetch    (requires <intrin.h>)
-**   Other / disabled:         no-op
-**
-** locality: 1 = L2/L3 (avoid L1 pollution).  0=L1+L2+L3, 3=non-temporal. */
-#ifndef CCFLATMAP_PREFETCH
-  #define CCFLATMAP_PREFETCH 1
-#endif
-#if CCFLATMAP_PREFETCH
-  #if defined(__GNUC__) || defined(__clang__)
-    #define CCFLATMAP_PREFETCH_R(addr)  __builtin_prefetch((addr), 0, 1)
-  #elif defined(_MSC_VER)
-    #if defined(_M_X64) || defined(_M_IX86)
-      #ifndef __XMMINTRIN_H
-        #include <xmmintrin.h>
-      #endif
-      #define CCFLATMAP_PREFETCH_R(addr)  _mm_prefetch((const char *)(addr), _MM_HINT_T1)
-    #elif defined(_M_ARM64) || defined(_M_ARM)
-      #include <intrin.h>
-      #define CCFLATMAP_PREFETCH_R(addr)  __prefetch((const void *)(addr))
-    #else
-      #define CCFLATMAP_PREFETCH_R(addr)  ((void)(addr))
-    #endif
-  #else
-    #define CCFLATMAP_PREFETCH_R(addr)  ((void)(addr))
-  #endif
-#else
-  #define CCFLATMAP_PREFETCH_R(addr)  ((void)(addr))
-#endif
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -157,15 +120,16 @@ typedef struct ccflatmap {
   #define CCFLATMAP_CMP(a, b) (cmp_fn((a), (b)))
 #endif
 
-/* ── internal: binary search (single-branch lower_bound) ──────────────── */
+/* ── internal: branchless 4-ary lower_bound ───────────────────────────── */
 
 /* Returns the first index where buckets[pos] >= probe.
 ** Caller checks for exact match with CMP(probe, &buckets[pos]) == 0. */
-/* Branchless binary search — `cmp > 0` becomes a 0/full mask via integer
-** arithmetic, so the index/size updates contain no data-dependent branch.
-** The only branch left is the loop exit, which depends solely on len.
-** The next level's two candidate slots are prefetched before the compare
-** (CCFLATMAP_PREFETCH_R, on by default) to keep memory-level parallelism. */
+/* Quaternary (4-ary) search — each level splits [lo, lo+n) into four parts
+** and probes three interior points.  The comparison results are monotone,
+** so the mask arithmetic below selects the next segment with no
+** data-dependent branch.  Depth drops from log2(n) to log4(n); the three
+** probe loads per level are independent and issue in parallel.  The last
+** 0-3 elements are resolved by a branchless binary tail. */
 CCFLATMAP_INLINE size_t
 _ccflatmap_lower_bound(const ccflatmap_t *m,
                        const CCFLATMAP_NODE_T *probe) {
@@ -174,21 +138,37 @@ _ccflatmap_lower_bound(const ccflatmap_t *m,
 #ifndef CCFLATMAP_COMPARE
   ccflatmap_cmp_t cmp_fn = m->cmp;
 #endif
+  while (n >= 4) {
+    size_t q  = n >> 2;
+    size_t m1 = lo + q;
+    size_t m2 = lo + (n >> 1);
+    size_t m3 = m2 + q;
+    size_t g1 = (size_t)(CCFLATMAP_CMP(probe, &b[m1]) > 0);
+    size_t g2 = (size_t)(CCFLATMAP_CMP(probe, &b[m2]) > 0);
+    size_t g3 = (size_t)(CCFLATMAP_CMP(probe, &b[m3]) > 0);
+    size_t k1 = (size_t)0 - g1;
+    size_t k2 = (size_t)0 - g2;
+    size_t k3 = (size_t)0 - g3;
+    size_t n1 = m2 - m1 - 1;
+    size_t n2 = m3 - m2 - 1;
+    size_t n3 = n - (m3 - lo + 1);
+    size_t nlo = lo, nn = q;
+    nlo = ((m1 + 1) & k1) | (nlo & ~k1);
+    nn  = (n1 & k1) | (nn & ~k1);
+    nlo = ((m2 + 1) & k2) | (nlo & ~k2);
+    nn  = (n2 & k2) | (nn & ~k2);
+    nlo = ((m3 + 1) & k3) | (nlo & ~k3);
+    nn  = (n3 & k3) | (nn & ~k3);
+    lo = nlo;
+    n  = nn;
+  }
   while (n > 0) {
     size_t half = n >> 1;
     size_t mid  = lo + half;
-    size_t gt, mask;
-#if CCFLATMAP_PREFETCH
-    if (n >= 4) {
-      size_t nh = n - half - 1;
-      CCFLATMAP_PREFETCH_R(&b[lo + (half >> 1)]);
-      CCFLATMAP_PREFETCH_R(&b[mid + 1 + (nh >> 1)]);
-    }
-#endif
-    gt   = (size_t)(CCFLATMAP_CMP(probe, &b[mid]) > 0);
-    mask = (size_t)0 - gt;                   /* 0 or all-ones */
-    lo += (half + 1) & mask;                 /* gt ? mid + 1 : lo */
-    n   = half + (mask & ((n & 1) - 1));     /* gt ? n - half - 1 : half */
+    size_t gt   = (size_t)(CCFLATMAP_CMP(probe, &b[mid]) > 0);
+    size_t mask = (size_t)0 - gt;
+    lo += (half + 1) & mask;
+    n   = half + (mask & ((n & 1) - 1));
   }
   return lo;
 }
@@ -618,7 +598,7 @@ ccflatmap_sort(ccflatmap_t *m) CCFLATMAP_NOEXCEPT {
 
 /* ── internal implementation macros (must not leak into user TUs) ─────── */
 
+#undef ccflatmap_unlikely
 #undef CCFLATMAP_CMP
-#undef CCFLATMAP_PREFETCH_R
 
 #endif /* CCFLATMAP_H */

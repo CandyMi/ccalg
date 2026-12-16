@@ -253,7 +253,7 @@ int main() {
     ccflatmap_push_back(&m, n3);
     ccflatmap_sort(&m);
 
-    /* 二分查找 */
+    /* 4 分查找 */
     ccflatmap_node_t probe = {.key = 7};
     ccflatmap_node_t *f = ccflatmap_find(&m, &probe);
     if (f) printf("found: %lld\n", (long long)f->value);

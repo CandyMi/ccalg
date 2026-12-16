@@ -14,7 +14,7 @@
 | `cclist` | 无 | 11 | 11 | N 路 | 1 路 | 只读安全；`verify` 仅调试用 |
 | `ccheap` | 指针数组 | 2 | 3 | N 路 | 1 路 | `peek` 返回内部指针，并发写使指针悬空 |
 | `ccvector` | 元素数组 | 6 | 7 | N 路† | 1 路 | **† 读锁期间指针有效；写锁 resize 后指针全部失效** |
-| `ccflatmap` | 元素数组 | 10 | 10 | N 路† | 1 路 | **† 同 ccvector——二分查找结果在写锁 resize 后悬空** |
+| `ccflatmap` | 元素数组 | 10 | 10 | N 路† | 1 路 | **† 同 ccvector——4 分查找结果在写锁 resize 后悬空** |
 | `cctreap` | 无 | 12 | 3 | N 路 | 1 路 | 只读安全，kth/rank 遍历 size 字段不修改状态 |
 | `ccskiplist` | 无 | 11 | 3 | N 路 | 1 路 | 只读安全；单向迭代（无 prev/rbegin） |
 
@@ -170,11 +170,11 @@
 
 ## ccflatmap — 排序数组映射
 
-**值存储**，内部管理连续内存，二分查找。与 `ccvector` 有相同的指针失效风险。
+**值存储**，内部管理连续内存，无分支 4 分查找。与 `ccvector` 有相同的指针失效风险。
 
 | 操作 | 锁类型 | 并行度 | 备注 |
 | --- | --- | --- | --- |
-| `ccflatmap_find` | 读锁 | N 路† | 二分查找，返回内部数组指针 |
+| `ccflatmap_find` | 读锁 | N 路† | 无分支 4 分查找，返回内部数组指针 |
 | `ccflatmap_begin` | 读锁 | N 路† | 返回 `&buckets[0]` |
 | `ccflatmap_end` | 读锁 | N 路 | 总是 `NULL` |
 | `ccflatmap_rbegin` | 读锁 | N 路† | 返回 `&buckets[len-1]` |
@@ -184,8 +184,8 @@
 | `ccflatmap_size` | 读锁 | N 路 | 读取 `len` |
 | `ccflatmap_empty` | 读锁 | N 路 | `len == 0` |
 | `ccflatmap_capacity` | 读锁 | N 路 | 读取 `cap` |
-| `ccflatmap_insert` | 写锁 | 1 路 | 二分查找 + memmove；可能 resize |
-| `ccflatmap_erase` | 写锁 | 1 路 | 二分查找 + memmove |
+| `ccflatmap_insert` | 写锁 | 1 路 | 4 分查找 + memmove；可能 resize |
+| `ccflatmap_erase` | 写锁 | 1 路 | 4 分查找 + memmove |
 | `ccflatmap_erase_at` | 写锁 | 1 路 | 跳过查找，直接 memmove |
 | `ccflatmap_erase_unordered` | 写锁 | 1 路 | swap-with-last，破坏排序 |
 | `ccflatmap_push_back` | 写锁 | 1 路 | 无序追加，可能 resize |

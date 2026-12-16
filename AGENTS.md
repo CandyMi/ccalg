@@ -216,8 +216,9 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
 ### ccflatmap — Sorted-Array Map
 - Value-based sorted array.  Bulk: `push_back`×N + `sort`, or `erase_unordered`×N + `sort`.
 - Internal QS: Hoare, median-of-3, insertion sort ≤16.
-- Branchless binary search (`_ccflatmap_lower_bound`) with double-candidate
-  read prefetch; on by default, define `CCFLATMAP_PREFETCH 0` to disable.
+- Branchless 4-ary search (`_ccflatmap_lower_bound`): three probe loads per
+  level (parallel), mask-based segment selection, binary tail for n < 4.
+  No prefetch.
 
 ### cctreap — Treap
 - BST(key) + max-heap(priority).  Node 40B.  Priority via internal xorshift64.
@@ -288,7 +289,8 @@ cmake --build build --target bench    # build + benchmark
 | `test_cclist.c` | Doubly-linked list |
 | `test_ccheap.c` | D-ary heap |
 | `test_ccvector.c` | Dynamic array |
-| `test_ccflatmap.c` | Sorted-array map |
+| `test_ccflatmap.c` | Sorted-array map (function-pointer compare mode) |
+| `test_ccflatmap_macro.c` | Sorted-array map (`CCFLATMAP_COMPARE` macro mode) |
 | `test_cctreap.c` | Treap |
 | `test_ccskiplist.c` | Skip list (macro compare mode) |
 | `test_ccskiplist_fp.c` | Skip list (function-pointer mode) |
@@ -326,6 +328,7 @@ cmake --build build --target check
 | `bench_ccheap.cpp` | ccheap vs `std::priority_queue` | 200K |
 | `bench_ccvector.cpp` | ccvector vs `std::vector` | 500K |
 | `bench_ccflatmap.cpp` | ccflatmap vs ccmap vs `std::map` | 50K |
+| `bench_ccflatmap_qsearch.cpp` | binary vs 4-ary vs 8-ary lower_bound | 1K / 16K / 256K / 1M / 4M |
 | `bench_cctreap.cpp` | cctreap vs `std::map` (incl. kth/rank) | 100K |
 | `bench_ccskiplist.cpp` | ccskiplist vs ccmap vs cctreap vs `std::map` | 100K |
 | `bench_ccrandom.cpp` | ccrandom128/ccrandom256 vs `std::mt19937` | 20M draws |

@@ -101,6 +101,7 @@ add_ccalg_bench(bench_cchashmap)
 add_ccalg_bench(bench_cclist)
 add_ccalg_bench(bench_cclink)
 add_ccalg_bench(bench_ccheap)
+add_ccalg_bench(bench_ccheap1)
 add_ccalg_bench(bench_ccvector)
 add_ccalg_bench(bench_ccflatmap)
 add_ccalg_bench(bench_ccflatmap_qsearch)
@@ -188,6 +189,9 @@ add_custom_target(bench
   COMMAND ${CMAKE_COMMAND} -E echo "=== ccheap vs std::priority_queue ==="
   COMMAND $<TARGET_FILE:bench_ccheap>
   COMMAND ${CMAKE_COMMAND} -E echo ""
+  COMMAND ${CMAKE_COMMAND} -E echo "=== ccheap1 (value-type) vs std::priority_queue ==="
+  COMMAND $<TARGET_FILE:bench_ccheap1>
+  COMMAND ${CMAKE_COMMAND} -E echo ""
   COMMAND ${CMAKE_COMMAND} -E echo "=== ccvector vs std::vector ==="
   COMMAND $<TARGET_FILE:bench_ccvector>
   COMMAND ${CMAKE_COMMAND} -E echo ""
@@ -229,7 +233,7 @@ add_custom_target(bench
   COMMAND ${CMAKE_COMMAND} -E echo ""
   COMMAND ${CMAKE_COMMAND} -E echo "=== ccbi big-integer arithmetic ==="
   COMMAND $<TARGET_FILE:bench_ccbi>
-  DEPENDS bench_ccmap bench_cchashmap bench_cclink bench_cclist bench_ccheap bench_ccvector bench_ccflatmap bench_ccflatmap_qsearch bench_ccsearch bench_ccsearch_macro bench_cctreap bench_ccskiplist bench_ccrandom bench_ccunicode bench_ccmap_prefetch bench_ccmap_prefetch_on bench_ccshuffle bench_ccbits bench_ccbi
+  DEPENDS bench_ccmap bench_cchashmap bench_cclink bench_cclist bench_ccheap bench_ccheap1 bench_ccvector bench_ccflatmap bench_ccflatmap_qsearch bench_ccsearch bench_ccsearch_macro bench_cctreap bench_ccskiplist bench_ccrandom bench_ccunicode bench_ccmap_prefetch bench_ccmap_prefetch_on bench_ccshuffle bench_ccbits bench_ccbi
   USES_TERMINAL
   COMMENT "Running all benchmarks"
 )

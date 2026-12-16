@@ -471,6 +471,7 @@ ccheap_node_t *ccheap_peek(ccheap_t *heap);
 #ifdef CCHEAP_NODE_INDEX
 int  ccheap_update(ccheap_t *heap, ccheap_node_t *n);
 // 对已在堆中的节点重新评估位置（decrease-key / increase-key）。
+// 优先级提高时上滤，上滤成功后不再执行下滤；仅在未上滤时下滤。
 // 返回 0 成功，-1 失败（NULL / n 不在堆中 / _idx 过期）。
 // 需要 #define CCHEAP_NODE_INDEX <字段名> 开启。
 #endif

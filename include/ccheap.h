@@ -217,41 +217,68 @@ CCHEAP_INLINE void _hswap(ccheap_t *h, size_t a, size_t b) {
 #endif
 }
 
-/* internal: sift down from index i (pop / update) */
+/* internal: sift down from index i (pop / update)
+ *
+ * Hole-based: moved is lifted out once and only the displaced child is
+ * written into the parent slot, so each level costs one store instead of
+ * a swap's two.  Child selection is specialised per arity: binary heaps
+ * use a single child compare; 4/8-ary heaps split the full-node path
+ * (tree reduction, log2(arity) dependency depth, cmov friendly) from the
+ * single partial node at the end of the array. */
 CCHEAP_INLINE void
 _hsift_down(ccheap_t *h, size_t sz, size_t i) {
+  ccheap_node_t **d = h->data;          /* cache once; d[i] stores alias it */
+  ccheap_node_t  *moved = d[i];
+  size_t          start = i;
+
   for (;;) {
-    size_t best  = i;
-    size_t child = CCHEAP_CHILD(i, 0);
+    size_t child = (size_t)CCHEAP_ARITY_N * i + 1;
+    size_t best;
 
-#if CCHEAP_ARITY_N > 0
-    if (child + 0 < sz && CCHEAP_CMP(h, CCHEAP_AT(h, best), CCHEAP_AT(h, child + 0)) < 0) best = child + 0;
+    if (child >= sz) break;
+
+#if CCHEAP_ARITY_N == 2
+    best = child;
+    if (child + 1 < sz && CCHEAP_CMP(h, d[best], d[child + 1]) < 0)
+      best = child + 1;
+#else
+    if (child + CCHEAP_ARITY_N <= sz) {
+      /* full node: tree reduction — parallel compares, cmov friendly */
+#if CCHEAP_ARITY_N == 4
+      size_t b0 = CCHEAP_CMP(h, d[child],     d[child + 1]) < 0 ? child + 1 : child;
+      size_t b1 = CCHEAP_CMP(h, d[child + 2], d[child + 3]) < 0 ? child + 3 : child + 2;
+      best = CCHEAP_CMP(h, d[b0], d[b1]) < 0 ? b1 : b0;
+#elif CCHEAP_ARITY_N == 8
+      size_t b0 = CCHEAP_CMP(h, d[child],     d[child + 1]) < 0 ? child + 1 : child;
+      size_t b1 = CCHEAP_CMP(h, d[child + 2], d[child + 3]) < 0 ? child + 3 : child + 2;
+      size_t b2 = CCHEAP_CMP(h, d[child + 4], d[child + 5]) < 0 ? child + 5 : child + 4;
+      size_t b3 = CCHEAP_CMP(h, d[child + 6], d[child + 7]) < 0 ? child + 7 : child + 6;
+      size_t b01 = CCHEAP_CMP(h, d[b0], d[b1]) < 0 ? b1 : b0;
+      size_t b23 = CCHEAP_CMP(h, d[b2], d[b3]) < 0 ? b3 : b2;
+      best = CCHEAP_CMP(h, d[b01], d[b23]) < 0 ? b23 : b01;
 #endif
-#if CCHEAP_ARITY_N > 1
-    if (child + 1 < sz && CCHEAP_CMP(h, CCHEAP_AT(h, best), CCHEAP_AT(h, child + 1)) < 0) best = child + 1;
-#endif
-#if CCHEAP_ARITY_N > 2
-    if (child + 2 < sz && CCHEAP_CMP(h, CCHEAP_AT(h, best), CCHEAP_AT(h, child + 2)) < 0) best = child + 2;
-#endif
-#if CCHEAP_ARITY_N > 3
-    if (child + 3 < sz && CCHEAP_CMP(h, CCHEAP_AT(h, best), CCHEAP_AT(h, child + 3)) < 0) best = child + 3;
-#endif
-#if CCHEAP_ARITY_N > 4
-    if (child + 4 < sz && CCHEAP_CMP(h, CCHEAP_AT(h, best), CCHEAP_AT(h, child + 4)) < 0) best = child + 4;
-#endif
-#if CCHEAP_ARITY_N > 5
-    if (child + 5 < sz && CCHEAP_CMP(h, CCHEAP_AT(h, best), CCHEAP_AT(h, child + 5)) < 0) best = child + 5;
-#endif
-#if CCHEAP_ARITY_N > 6
-    if (child + 6 < sz && CCHEAP_CMP(h, CCHEAP_AT(h, best), CCHEAP_AT(h, child + 6)) < 0) best = child + 6;
-#endif
-#if CCHEAP_ARITY_N > 7
-    if (child + 7 < sz && CCHEAP_CMP(h, CCHEAP_AT(h, best), CCHEAP_AT(h, child + 7)) < 0) best = child + 7;
+    } else {
+      /* partial node (only the last internal node can have < arity children) */
+      best = child;
+      for (size_t c = child + 1; c < sz; c++)
+        if (CCHEAP_CMP(h, d[best], d[c]) < 0) best = c;
+    }
 #endif
 
-    if (best == i) break;
-    _hswap(h, i, best);
+    if (CCHEAP_CMP(h, moved, d[best]) >= 0) break;
+
+    d[i] = d[best];
+#ifdef CCHEAP_NODE_INDEX
+    d[i]->CCHEAP_NODE_INDEX = i;
+#endif
     i = best;
+  }
+
+  if (i != start) {
+    d[i] = moved;
+#ifdef CCHEAP_NODE_INDEX
+    moved->CCHEAP_NODE_INDEX = i;
+#endif
   }
 }
 
@@ -274,6 +301,8 @@ ccheap_update(ccheap_t *heap, CCHEAP_NODE_T *n) CCHEAP_NOEXCEPT
   if (ccheap_unlikely(i >= heap->len || CCHEAP_AT(heap, i) != n))
     return -1;
 
+  size_t start = i;
+
   /* bubble up if priority increased (or cost decreased) */
   while (i > 0) {
     size_t p = CCHEAP_PARENT(i);
@@ -283,8 +312,9 @@ ccheap_update(ccheap_t *heap, CCHEAP_NODE_T *n) CCHEAP_NOEXCEPT
     i = p;
   }
 
-  /* sift down if no bubble-up happened (priority decreased) */
-  _hsift_down(heap, heap->len, i);
+  /* sift down only if no bubble-up happened (priority decreased) */
+  if (i == start)
+    _hsift_down(heap, heap->len, i);
   return 0;
 }
 #endif /* CCHEAP_NODE_INDEX */

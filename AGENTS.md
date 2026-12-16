@@ -209,8 +209,15 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
 - `head`/`tail` ptrs, no sentinels, all push/pop O(1).  `splice_back` O(1), `verify` (6 checks), `has_cycle` (Floyd).
 
 ### ccheap — D-ary Heap
-- `CCHEAP_ARITY` ∈ {2,4,8}, child loops unrolled at compile time.
-- Optional decrease-key: `#define CCHEAP_NODE_INDEX <field>` → `ccheap_update` O(log n).
+- `CCHEAP_ARITY` ∈ {2,4,8};
+- Sift-down is hole-based (one store per level) and specialised per arity:
+  binary = single child compare; 4/8-ary full nodes use tree reduction
+  (log2(arity) dependency depth, cmov friendly); only the last internal node
+  may take the serial tail loop.
+- `_hsift_down` caches `h->data` once — writes to `h->data[i]` otherwise force
+  a reload per child (notably in function-pointer mode).
+- Optional decrease-key: `#define CCHEAP_NODE_INDEX <field>` → `ccheap_update`
+  O(log n); a successful bubble-up skips the redundant sift-down pass.
 
 ### ccvector — Dynamic Array
 - Value-based, 2× growth from cap 8.  `at()` returns `NULL` on OOB.

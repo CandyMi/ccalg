@@ -295,6 +295,27 @@ ccheap_update(&open_set, &n->hn);
 
 ---
 
+## ccheap1 — 值类型 D-ary 堆
+
+`ccheap1` 是 `ccheap` 的值类型版本：不存储节点指针，而是把元素值直接拷贝到内部连续数组中，
+`pop(heap, &out)` 把根元素拷贝回调用方。算法（D-ary 堆、hole-based 上滤/下滤、Floyd O(n) 建堆、
+`CCHEAP1_ARITY` ∈ {2,4,8}）与 `ccheap` 完全一致，参考上文 [ccheap](#ccheap--d-ary-堆)。
+
+| 维度 | `ccheap`（指针模式） | `ccheap1`（值模式） |
+| --- | --- | --- |
+| 元素存储 | 用户结构体内嵌节点，堆保存指针 | 堆内部连续数组保存值拷贝 |
+| 插入 | `ccheap_insert(h, node_ptr)` | `ccheap1_insert(h, elem)` |
+| 弹出 | `ccheap_pop(h)` 返回节点指针 | `ccheap1_pop(h, &out)` 返回 0/-1 |
+| 根访问 | `ccheap_peek(h)` | `ccheap1_peek(h)`（const 指针） |
+| 节点恢复 | `CCHEAP_CONTAINER(...)` | 无需，元素直接可用 |
+| decrease-key | 可选 `CCHEAP_NODE_INDEX` → `ccheap_update` | 不支持（修改后调用 `ccheap1_heapify`） |
+| 自定义类型 | `CCHEAP_NODE_T` | `CCHEAP1_NODE_T` |
+
+适用场景：元素本身较小（或需独立拥有副本）、不想嵌入节点 / 使用 `container_of` 的优先队列。
+若需要从堆中 O(1) 定位并更新已存在节点，应使用 `ccheap` 或懒删除（push 新值，pop 时跳过过期值）。
+
+---
+
 ## cclink — 侵入式单向链表
 
 ### 使用场景

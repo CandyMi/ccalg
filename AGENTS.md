@@ -26,6 +26,7 @@
 | [cclink.h](include/cclink.h) | `cclink_t` / `cclink_node_t` | Intrusive singly-linked list |
 | [cclist.h](include/cclist.h) | `cclist_t` / `cclist_node_t` | Intrusive doubly-linked list |
 | [ccheap.h](include/ccheap.h) | `ccheap_t` / `ccheap_node_t` | D-ary heap (priority queue) |
+| [ccheap1.h](include/ccheap1.h) | `ccheap1_t` / `ccheap1_node_t` | D-ary heap (value-based, priority queue) |
 | [ccvector.h](include/ccvector.h) | `ccvector_t` / `ccvector_node_t` | Dynamic array (value-based) |
 | [ccflatmap.h](include/ccflatmap.h) | `ccflatmap_t` / `ccflatmap_node_t` | Sorted-array map (value-based) |
 | [cctreap.h](include/cctreap.h) | `cctreap_t` / `cctreap_node_t` | Intrusive treap (BST + max-heap, order statistics) |
@@ -52,7 +53,7 @@ struct my_entry { int key; ccmap_node_t node; };
 The container **never allocates or frees user struct memory**.  Exceptions:
 
 - `cchashmap` internally manages an inline bucket array.
-- `ccvector` and `ccflatmap` store elements by **value** (not pointers) — they own element memory and copy on push/insert.
+- `ccvector`, `ccflatmap`, and `ccheap1` store elements by **value** (not pointers) — they own element memory and copy on push/insert.
 
 ### Container-of idiom
 
@@ -84,6 +85,7 @@ When a macro is defined, the matching `init()` parameter is suppressed with `(vo
 | `ccmap` | `ccmap_cmp_t`: `int64_t (*)(const ccmap_node_t*, const ccmap_node_t*)` | `#define CCMAP_COMPARE(a, b)` |
 | `cchashmap` | `cchashmap_hash_t`: `uint64_t (*)(const cchashmap_node_t*, size_t)` <br> `cchashmap_equal_t`: `bool (*)(const cchashmap_node_t*, const cchashmap_node_t*)` | `#define CCHASHMAP_HASH(n, seed)` <br> `#define CCHASHMAP_EQUAL(a, b)` |
 | `ccheap` | `ccheap_compare_t`: `int64_t (*)(const ccheap_node_t*, const ccheap_node_t*)` | `#define CCHEAP_COMPARE(a, b)` |
+| `ccheap1` | `ccheap1_cmp_t`: `int64_t (*)(const CCHEAP1_NODE_T*, const CCHEAP1_NODE_T*)` | `#define CCHEAP1_COMPARE(a, b)` |
 | `ccflatmap` | `ccflatmap_cmp_t`: `int64_t (*)(const CCFLATMAP_NODE_T*, const CCFLATMAP_NODE_T*)` | `#define CCFLATMAP_COMPARE(a, b)` |
 | `cctreap` | `cctreap_cmp_t`: `int64_t (*)(const cctreap_node_t*, const cctreap_node_t*)` (key) | `#define CCTREAP_COMPARE(a, b)` (key) <br> `#define CCTREAP_RAND_NEXT(state)` (RNG) |
 | `ccskiplist` | `ccskiplist_cmp_t`: `int64_t (*)(const ccskiplist_node_t*, const ccskiplist_node_t*)` (key) | `#define CCSKIPLIST_COMPARE(a, b)` (key) <br> `#define CCSKIPLIST_RAND_NEXT(state)` (RNG) |
@@ -108,7 +110,7 @@ Containers that allocate memory internally expose replaceable allocator macros:
 | `CCXXX_REALLOC` | Reallocate | `realloc` |
 | `CCXXX_FREE(ptr)` | Free | `free(ptr)` |
 
-- `cchashmap`, `ccheap`, `ccvector`, `ccflatmap` use this mechanism.
+- `cchashmap`, `ccheap`, `ccheap1`, `ccvector`, `ccflatmap` use this mechanism.
 - `ccmap`, `cclink`, `cclist`, `cctreap`, `ccskiplist` have zero internal allocation → no allocator macros.
 
 ### C++ interop
@@ -175,7 +177,7 @@ Both capture `is_first`/`is_last` flags **before** any structural modification.
 | --- | --- |
 | Size | `xxx_size(m)` |
 | Height | `ccmap_height(m)` / `cctreap_height(m)` — Debug: actual DFS traversal; Release: O(log n) estimate from `size`.  `ccskiplist_height(m)` is O(1) actual level count (exception). |
-| Empty | `xxx_empty(m)` (cclist / cclink / ccvector / ccflatmap / ccskiplist) |
+| Empty | `xxx_empty(m)` (cclist / cclink / ccvector / ccflatmap / ccskiplist / ccheap1) |
 
 ### Error handling
 
@@ -218,6 +220,14 @@ All public functions NULL-safe — `if (!m)` or `if (!m || !node)` guards. No `a
   a reload per child (notably in function-pointer mode).
 - Optional decrease-key: `#define CCHEAP_NODE_INDEX <field>` → `ccheap_update`
   O(log n); a successful bubble-up skips the redundant sift-down pass.
+
+### ccheap1 — Value-Type D-ary Heap
+- Value-based counterpart to `ccheap`: owns a contiguous `CCHEAP1_NODE_T` array
+  (default `ccheap1_node_t`, 8B union); `insert` copies in, `pop(h, out)` copies out.
+- Same `CCHEAP1_ARITY` ∈ {2,4,8} hole-based sift-down, arity-specialised;
+  no `container_of`, no node embedding, no `update`/index tracking.
+- `ccheap1_build` (Floyd, O(n)), `ccheap1_heapify`, `ccheap1_at` (writable index
+  access — call `heapify` after mutating), `ccheap1_reserve`, `ccheap1_init_cap`.
 
 ### ccvector — Dynamic Array
 - Value-based, 2× growth from cap 8.  `at()` returns `NULL` on OOB.
@@ -306,6 +316,8 @@ cmake --build build --target bench    # build + benchmark
 | `test_cclink.c` | Singly-linked list |
 | `test_cclist.c` | Doubly-linked list |
 | `test_ccheap.c` | D-ary heap |
+| `test_ccheap1.c` | Value-type D-ary heap (function-pointer compare mode) |
+| `test_ccheap1_macro.c` | Value-type D-ary heap (`CCHEAP1_COMPARE` macro mode + custom element type) |
 | `test_ccvector.c` | Dynamic array |
 | `test_ccflatmap.c` | Sorted-array map (function-pointer compare mode) |
 | `test_ccflatmap_macro.c` | Sorted-array map (`CCFLATMAP_COMPARE` macro mode) |
@@ -346,6 +358,7 @@ cmake --build build --target check
 | `bench_cclink.cpp` | cclink vs `std::forward_list` | 200K |
 | `bench_cclist.cpp` | cclist vs `std::list` | 200K |
 | `bench_ccheap.cpp` | ccheap vs `std::priority_queue` | 200K |
+| `bench_ccheap1.cpp` | ccheap1 (value-type) vs `std::priority_queue` | 200K |
 | `bench_ccvector.cpp` | ccvector vs `std::vector` | 500K |
 | `bench_ccflatmap.cpp` | ccflatmap vs ccmap vs `std::map` | 50K |
 | `bench_ccflatmap_qsearch.cpp` | binary vs 4-ary vs 8-ary lower_bound | 1K / 16K / 256K / 1M / 4M |
@@ -365,7 +378,7 @@ cmake --build build --target check
 
 1. [ ] Single header `include/ccxxx.h` with `#ifndef CCXXX_H` guard
 2. [ ] `CCXXX_INLINE` portable-inline macro
-3. [ ] Intrusive node `ccxxx_node_t` with `CCXXX_NODE_T` guard (or value-based for vector/flatmap)
+3. [ ] Intrusive node `ccxxx_node_t` with `CCXXX_NODE_T` guard (or value-based for vector/flatmap/heap1)
 4. [ ] `CCXXX_CONTAINER` — direct offsetof-based expansion (if intrusive)
 5. [ ] Comparison/hash dual-mode dispatch (fn ptr + macro)
 6. [ ] `xxx_init` / `xxx_clear` (+ `xxx_destroy` if internal allocation)

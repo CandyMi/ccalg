@@ -500,6 +500,123 @@ size_t ccheap_size(ccheap_t *heap);
 
 ---
 
+## ccheap1 — 值类型 D-ary 堆（优先队列）
+
+头文件: [`include/ccheap1.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccheap1.h)
+
+值存储的 D-ary 堆，元素以值形式拷贝进内部连续数组（类似 `ccvector`），
+无需嵌入节点、无需 `container_of`。默认二叉堆，可选 4-ary / 8-ary。
+
+### 类型
+
+```c
+typedef struct ccheap1_node {
+    union {
+        uint64_t priority;  // 优先队列
+        uint64_t timeout;   // 定时器
+        double   cost;      // 浮点代價 (A*, 路径搜索)
+    };
+} ccheap1_node_t;
+// 8 字节 union，可通过 #define CCHEAP1_NODE_T 自定义元素类型
+
+typedef int64_t (*ccheap1_cmp_t)(const CCHEAP1_NODE_T *, const CCHEAP1_NODE_T *) CCHEAP1_NOEXCEPT;
+
+typedef struct ccheap1 {
+    CCHEAP1_NODE_T *data;   // 连续元素数组
+    size_t          len;
+    size_t          cap;
+#ifndef CCHEAP1_COMPARE
+    ccheap1_cmp_t   f;
+#endif
+} ccheap1_t;
+```
+
+### 编译期配置
+
+| 宏 | 作用 | 默认 |
+| --- | --- | --- |
+| `CCHEAP1_COMPARE(a, b)` | 内联比较（替代函数指针） | 未定义 |
+| `CCHEAP1_NOEXCEPT` | C++17 noexcept 标注 | 未定义 |
+| `CCHEAP1_ARITY` | 分叉数 | `2`（可选 `4`/`8`） |
+| `CCHEAP1_NODE_T` | 元素类型 | `ccheap1_node_t` |
+| `CCHEAP1_REALLOC` | 重分配函数 | `realloc` |
+| `CCHEAP1_MALLOC(sz)` | 分配函数 | `realloc(NULL, sz)` |
+| `CCHEAP1_FREE(ptr)` | 释放函数 | `free(ptr)` |
+| `CCHEAP1_DEFAULT_CAP` | 初始容量 | `8` |
+
+### 比较语义
+
+```c
+f(a, b) > 0  →  a 距根更近（优先级更高）
+f(a, b) < 0  →  b 距根更近
+f(a, b) == 0 →  相等
+```
+
+### 生命周期
+
+```c
+int  ccheap1_init(ccheap1_t *heap, ccheap1_cmp_t f);
+// 返回 0 成功，-1 失败（heap NULL / f NULL（函数指针模式）或分配失败）。
+// 若定义了 CCHEAP1_COMPARE，f 被忽略。
+
+int  ccheap1_init_cap(ccheap1_t *heap, size_t cap, ccheap1_cmp_t f);
+// 显式指定初始容量；cap == 0 使用 CCHEAP1_DEFAULT_CAP。
+
+void ccheap1_clear(ccheap1_t *heap);
+// 重置为空堆（len=0）。保留内部数组，不释放内存。
+// NULL 安全。
+
+void ccheap1_destroy(ccheap1_t *heap);
+// 释放内部数组。NULL 安全。
+```
+
+### 增删查
+
+```c
+int  ccheap1_insert(ccheap1_t *heap, CCHEAP1_NODE_T elem);
+// (别名: ccheap1_push)
+// 值拷贝入堆。返回 0 成功，-1 失败（NULL / 分配失败 / 溢出）。
+// 自动 2x 扩容。
+
+int  ccheap1_pop(ccheap1_t *heap, CCHEAP1_NODE_T *out);
+// 弹出根元素并写入 *out。返回 0 成功，-1（heap/out 为 NULL 或堆为空）。
+// 失败时 *out 保持不变。
+
+const CCHEAP1_NODE_T *ccheap1_peek(const ccheap1_t *heap);
+// 查看根元素（不弹出）。空/NULL 返回 NULL。返回 const 指针，不可原地修改。
+
+CCHEAP1_NODE_T *ccheap1_at(ccheap1_t *heap, size_t i);
+// 按堆数组下标直接访问。越界/NULL 返回 NULL。
+// 通过该指针修改元素后须调用 ccheap1_heapify() 恢复堆序。
+```
+
+### 批量构造
+
+```c
+int ccheap1_build(ccheap1_t *heap, const CCHEAP1_NODE_T *elems, size_t count);
+// 用 elems[0..count-1] 拷贝替换堆内容，并以 Floyd 自底向下筛选建堆，O(count)。
+// count == 0 清空堆；elems 可为 NULL。返回 0 成功，-1 参数无效或分配失败。
+
+int ccheap1_heapify(ccheap1_t *heap);
+// 原地重新堆化当前 data[0..len-1]，O(len)。不分配、不改变 len/cap。
+// 返回 0 成功，-1 heap 为 NULL；空堆或单元素堆无操作（返回 0）。
+```
+
+### 工具
+
+```c
+int    ccheap1_reserve(ccheap1_t *heap, size_t new_cap);
+// 保证容量至少为 new_cap（已满足时幂等返回 0）。NULL 或分配失败返回 -1。
+
+size_t ccheap1_size(const ccheap1_t *heap);
+// NULL 返回 0。
+
+int    ccheap1_empty(const ccheap1_t *heap);
+// 空或 NULL 返回非 0，否则 0。
+```
+
+---
+
 ## ccvector — 动态数组
 
 头文件: [`include/ccvector.h`](https://github.com/CandyMi/ccalg/blob/master/include/ccvector.h)
